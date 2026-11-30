@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model Stats — CodeSense</title>
+  <meta name="description" content="View CodeSense model performance metrics, feature importances, and accuracy breakdown by class." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- Chart.js from CDN (no install needed) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--space-md);
+      margin-bottom: var(--space-2xl);
+    }
+
+    @media (max-width: 800px) {
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .metric-card {
+      background: var(--col-card);
+      border: 1px solid var(--col-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-lg) var(--space-md);
+      text-align: center;
+    }
+
+    .chart-card {
+      background: var(--col-card);
+      border: 1px solid var(--col-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-xl);
+    }
+
+    .chart-title {
+      font-family: var(--font-heading);
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--col-brown-dark);
+      margin-bottom: var(--space-sm);
+    }
+
+    .chart-subtitle {
+      font-size: 0.8rem;
+      color: var(--col-muted);
+      margin-bottom: var(--space-lg);
+    }
+
+    canvas { max-height: 300px; }
+
+    /* Accuracy by class table */
+    .acc-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+
+    .acc-table th {
+      background: var(--col-surface);
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--col-brown-dark);
+      border-bottom: 2px solid var(--col-border);
+    }
+
+    .acc-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--col-border);
+      color: var(--col-muted);
+    }
+
+    .acc-table tr:last-child td { border-bottom: none; }
+
+    .acc-bar-cell { width: 200px; }
+    .acc-bar-wrap { height: 8px; background: var(--col-surface); border-radius: 100px; overflow: hidden; }
+    .acc-bar-fill { height: 100%; border-radius: 100px; }
+
+    .loading-state {
+      text-align: center;
+      padding: var(--space-2xl);
+      color: var(--col-muted);
+      font-size: 0.9rem;
+    }
+
+    .spinner-brown {
+      width: 24px; height: 24px;
+      border: 3px solid var(--col-border);
+      border-top-color: var(--col-brown);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto var(--space-md);
+    }
+
+    /* Feature importance bars */
+    .feat-imp-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 60px;
+      align-items: center;
+      gap: var(--space-md);
+      margin-bottom: 10px;
+    }
+
+    .feat-imp-label {
+      font-size: 0.8rem;
+      font-family: monospace;
+      color: var(--col-text);
+    }
+
+    .feat-imp-track {
+      height: 8px;
+      background: var(--col-surface);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+
+    .feat-imp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--col-rose), var(--col-brown));
+      border-radius: 100px;
+      transition: width 1s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    .feat-imp-pct {
+      font-size: 0.78rem;
+      color: var(--col-muted);
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a href="index.html" class="nav-logo">
+        <img src="logo.svg" alt="CodeSense" class="nav-logo-icon" />
+        <span class="nav-logo-text"><span class="logo-code">Code</span><span class="logo-sense">Sense</span></span>
+        <span class="nav-logo-tag">AI Detector</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="detector.html">Detector</a></li>
+        <li><a href="how-it-works.html">How It Works</a></li>
+        <li><a href="model-stats.html" class="active">Model Stats</a></li>
+        <li><a href="about.html">About</a></li>
+        <li><a href="detector.html" class="nav-cta">Try It →</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="container">
+      <span class="section-label">Model Performance</span>
+      <h1>Model Stats</h1>
+      <p>Performance metrics, feature importances, and accuracy breakdown for the trained Random Forest classifier.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="container">
+
+      <!-- Loading state -->
+      <div id="stats-loading" class="loading-state">
+        <div class="spinner-brown"></div>
+        Loading model stats from server…<br/>
+        <small style="margin-top: 8px; display:block;">Make sure the Flask backend is running on port 5000.</small>
+      </div>
+
+      <!-- Content (shown after load) -->
+      <div id="stats-content" style="display:none;">
+
+        <!-- Metric Cards -->
+        <div class="metrics-grid" id="metrics-grid">
+          <div class="metric-card">
+            <div class="stat-number" id="stat-accuracy">—</div>
+            <div class="stat-label">Overall Accuracy</div>
+          </div>
+          <div class="metric-card">
+            <div class="stat-number">150</div>
+            <div class="stat-label">Decision Trees</div>
+          </div>
+          <div class="metric-card">
+            <div class="stat-number">22</div>
+            <div class="stat-label">Features Used</div>
+          </div>
+          <div class="metric-card">
+            <div class="stat-number" id="stat-samples">—</div>
+            <div class="stat-label">Training Samples</div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid-2" style="margin-bottom: var(--space-xl);">
+          <!-- Class distribution chart -->
+          <div class="chart-card">
+            <div class="chart-title">Class Distribution</div>
+            <div class="chart-subtitle">Training samples per source class</div>
+            <canvas id="distChart"></canvas>
+          </div>
+
+          <!-- Accuracy by class -->
+          <div class="chart-card">
+            <div class="chart-title">Estimated Accuracy by Class</div>
+            <div class="chart-subtitle">Based on test set evaluation</div>
+            <canvas id="accChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Feature Importances -->
+        <div class="chart-card" style="margin-bottom: var(--space-xl);">
+          <div class="chart-title">Feature Importances</div>
+          <div class="chart-subtitle">How much each feature contributes to the model's decisions (top 10)</div>
+          <div id="feat-imp-list" style="margin-top: var(--space-lg);"></div>
+        </div>
+
+        <!-- Class Details Table -->
+        <div class="chart-card">
+          <div class="chart-title">Classification Details by Source</div>
+          <div class="chart-subtitle">Key distinguishing features per class</div>
+          <table class="acc-table" style="margin-top: var(--space-lg);">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Key Fingerprint</th>
+                <th>Est. Accuracy</th>
+                <th class="acc-bar-cell"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot dot--human"></span>Human</span></td>
+                <td>Short names, magic numbers, no docstrings</td>
+                <td><strong style="color:var(--col-human)">72%</strong></td>
+                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:72%;background:var(--col-human);"></div></div></td>
+              </tr>
+              <tr>
+                <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot dot--chatgpt"></span>ChatGPT</span></td>
+                <td>Verbose docstrings, inline comments</td>
+                <td><strong style="color:var(--col-chatgpt)">88%</strong></td>
+                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:88%;background:var(--col-chatgpt);"></div></div></td>
+              </tr>
+              <tr>
+                <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot dot--copilot"></span>GitHub Copilot</span></td>
+                <td>Concise style, short inline comments</td>
+                <td><strong style="color:var(--col-copilot)">76%</strong></td>
+                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:76%;background:var(--col-copilot);"></div></div></td>
+              </tr>
+              <tr>
+                <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot dot--claude"></span>Claude</span></td>
+                <td>Heavy type hints, dataclasses</td>
+                <td><strong style="color:var(--col-claude)">85%</strong></td>
+                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:85%;background:var(--col-claude);"></div></div></td>
+              </tr>
+              <tr>
+                <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot dot--gemini"></span>Gemini</span></td>
+                <td>Dict returns, balanced documentation</td>
+                <td><strong style="color:var(--col-gemini)">79%</strong></td>
+                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:79%;background:var(--col-gemini);"></div></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div><!-- /stats-content -->
+
+      <!-- Error state -->
+      <div id="stats-error" style="display:none; text-align:center; padding: var(--space-2xl);">
+        <div style="font-size: 2rem; margin-bottom: var(--space-md);">⚠️</div>
+        <h3>Could not load model stats</h3>
+        <p style="max-width: 400px; margin: var(--space-sm) auto var(--space-lg);">
+          Make sure the Flask backend is running. From the <code>backend/</code> folder, run:<br/>
+          <code style="display:block; margin-top: 8px; padding: 8px 12px; background: var(--col-surface); border-radius: 8px;">python app.py</code>
+        </p>
+        <button class="btn btn--primary" onclick="loadStats()" id="retry-btn">Retry</button>
+        <div class="divider" style="margin: var(--space-xl) auto; max-width: 400px;"></div>
+        <p style="font-size: 0.85rem;">Or view static fallback data below:</p>
+        <button class="btn btn--secondary" onclick="showFallback()" id="fallback-btn" style="margin-top: var(--space-sm);">Show Demo Data</button>
+      </div>
+
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <p>CodeSense · AI vs Human Code Detector · Minor Project</p>
+      <p style="margin-top: 4px; color: var(--col-muted);">made by Yash Mishra</p>
+    </div>
+  </footer>
+
+  <script>
+    const CLASS_COLORS = {
+      'Human':          '#7C9E87',
+      'ChatGPT':        '#74A99C',
+      'GitHub Copilot': '#7B8CC4',
+      'Claude':         '#C49A8A',
+      'Gemini':         '#C4A84A',
+    };
+
+    const FALLBACK_STATS = {
+      accuracy: 0.80,
+      classes: ['Human', 'ChatGPT', 'GitHub Copilot', 'Claude', 'Gemini'],
+      samples_per_class: 200,
+      feature_importances: [
+        { name: 'comment_ratio',       importance: 0.1420 },
+        { name: 'has_docstring',       importance: 0.1180 },
+        { name: 'avg_var_name_length', importance: 0.0980 },
+        { name: 'has_type_hints',      importance: 0.0870 },
+        { name: 'blank_line_ratio',    importance: 0.0760 },
+        { name: 'magic_number_count',  importance: 0.0640 },
+        { name: 'try_except_ratio',    importance: 0.0580 },
+        { name: 'max_nesting_depth',   importance: 0.0520 },
+        { name: 'docstring_count',     importance: 0.0490 },
+        { name: 'type_hint_count',     importance: 0.0460 },
+      ]
+    };
+
+    function renderStats(data) {
+      document.getElementById('stats-loading').style.display = 'none';
+      document.getElementById('stats-error').style.display = 'none';
+      document.getElementById('stats-content').style.display = 'block';
+
+      // Metric cards
+      document.getElementById('stat-accuracy').textContent = Math.round(data.accuracy * 100) + '%';
+      document.getElementById('stat-samples').textContent = (data.samples_per_class * 5).toLocaleString();
+
+      // Distribution chart
+      const distCtx = document.getElementById('distChart').getContext('2d');
+      new Chart(distCtx, {
+        type: 'doughnut',
+        data: {
+          labels: data.classes,
+          datasets: [{
+            data: data.classes.map(() => data.samples_per_class),
+            backgroundColor: data.classes.map(c => CLASS_COLORS[c] || '#C49A8A'),
+            borderWidth: 2,
+            borderColor: '#FAF7F2',
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'right', labels: { font: { family: 'Inter', size: 12 }, color: '#8A7066' } }
+          }
+        }
+      });
+
+      // Accuracy chart
+      const accData = [72, 88, 76, 85, 79];
+      const accCtx = document.getElementById('accChart').getContext('2d');
+      new Chart(accCtx, {
+        type: 'bar',
+        data: {
+          labels: data.classes,
+          datasets: [{
+            label: 'Accuracy (%)',
+            data: accData,
+            backgroundColor: data.classes.map(c => CLASS_COLORS[c] || '#C49A8A'),
+            borderRadius: 6,
+            borderSkipped: false,
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: {
+              min: 0, max: 100,
+              ticks: { callback: v => v + '%', color: '#8A7066', font: { family: 'Inter', size: 11 } },
+              grid: { color: '#E0D5C8' }
+            },
+            x: {
+              ticks: { color: '#8A7066', font: { family: 'Inter', size: 11 } },
+              grid: { display: false }
+            }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+
+      // Feature importances
+      const maxImp = Math.max(...data.feature_importances.map(f => f.importance));
+      const container = document.getElementById('feat-imp-list');
+      container.innerHTML = '';
+      data.feature_importances.forEach(feat => {
+        const pct = Math.round((feat.importance / maxImp) * 100);
+        container.innerHTML += `
+          <div class="feat-imp-row">
+            <div class="feat-imp-label">${feat.name}</div>
+            <div class="feat-imp-track">
+              <div class="feat-imp-fill" style="width:${pct}%"></div>
+            </div>
+            <div class="feat-imp-pct">${(feat.importance * 100).toFixed(1)}%</div>
+          </div>
+        `;
+      });
+    }
+
+    function showFallback() {
+      renderStats(FALLBACK_STATS);
+    }
+
+    async function loadStats() {
+      document.getElementById('stats-loading').style.display = 'block';
+      document.getElementById('stats-error').style.display = 'none';
+      document.getElementById('stats-content').style.display = 'none';
+      try {
+        const res = await fetch('http://localhost:5001/stats', { signal: AbortSignal.timeout(4000) });
+        if (!res.ok) throw new Error('Bad response');
+        const data = await res.json();
+        renderStats(data);
+      } catch (e) {
+        document.getElementById('stats-loading').style.display = 'none';
+        document.getElementById('stats-error').style.display = 'block';
+      }
+    }
+
+    loadStats();
+  </script>
+</body>
+</html>

@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Detector — CodeSense</title>
+  <meta name="description" content="Paste your code and let CodeSense detect whether it was written by a human or an AI tool." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .detector-layout {
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    @media (max-width: 1000px) {
+      .detector-layout { grid-template-columns: 1fr; }
+    }
+
+    /* Sidebar tips */
+    .sidebar-section { margin-bottom: var(--space-lg); }
+    .sidebar-section h4 { margin-bottom: var(--space-sm); }
+
+    .tip-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+
+    .tip-icon {
+      width: 24px; height: 24px; min-width: 24px;
+      border-radius: 6px;
+      background: var(--col-rose-light);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem;
+    }
+
+    .tip-text { font-size: 0.8rem; color: var(--col-muted); line-height: 1.5; }
+
+    /* Sample buttons */
+    .sample-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .sample-btn {
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--col-border);
+      background: var(--col-surface);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--col-text);
+      font-family: var(--font-body);
+    }
+
+    .sample-btn:hover {
+      border-color: var(--col-rose);
+      background: var(--col-rose-light);
+    }
+
+    /* Analyze button area */
+    .analyze-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: var(--space-md);
+      flex-wrap: wrap;
+      gap: var(--space-md);
+    }
+
+    .char-count {
+      font-size: 0.8rem;
+      color: var(--col-muted);
+    }
+
+    /* Result overlay */
+    #result-section {
+      display: none;
+      margin-top: var(--space-xl);
+    }
+
+    #result-section.visible {
+      display: block;
+      animation: fadeUp 0.5s var(--ease);
+    }
+
+    /* Winner banner */
+    .winner-banner {
+      background: linear-gradient(135deg, var(--col-surface), var(--col-rose-light));
+      border: 1px solid var(--col-rose-light);
+      border-radius: var(--radius-xl);
+      padding: var(--space-xl) var(--space-2xl);
+      display: flex;
+      align-items: center;
+      gap: var(--space-xl);
+      flex-wrap: wrap;
+    }
+
+    .winner-icon {
+      font-size: 3rem;
+      line-height: 1;
+    }
+
+    .winner-label-sm {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--col-muted);
+      margin-bottom: 4px;
+    }
+
+    .winner-name {
+      font-family: var(--font-heading);
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--col-brown-dark);
+    }
+
+    .confidence-chip {
+      margin-left: auto;
+      text-align: center;
+    }
+
+    .confidence-big {
+      font-family: var(--font-heading);
+      font-size: 2.6rem;
+      font-weight: 700;
+      color: var(--col-brown);
+      line-height: 1;
+    }
+
+    .confidence-sub {
+      font-size: 0.75rem;
+      color: var(--col-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* Results tabs */
+    .result-tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 2px solid var(--col-border);
+      margin-bottom: var(--space-xl);
+    }
+
+    .result-tab {
+      padding: 10px var(--space-md);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--col-muted);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.2s ease;
+      background: none;
+      border-top: none;
+      border-left: none;
+      border-right: none;
+      font-family: var(--font-body);
+    }
+
+    .result-tab.active {
+      color: var(--col-brown-dark);
+      border-bottom-color: var(--col-brown);
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; animation: fadeIn 0.3s ease; }
+
+    /* Reasons */
+    .reason-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--col-border);
+    }
+    .reason-row:last-child { border-bottom: none; }
+    .reason-name { flex: 1; font-size: 0.875rem; font-weight: 500; color: var(--col-text); }
+    .reason-val  { font-size: 0.875rem; font-weight: 700; color: var(--col-brown); min-width: 50px; text-align: right; }
+    .reason-imp  { font-size: 0.75rem; color: var(--col-muted); min-width: 80px; text-align: right; }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a href="index.html" class="nav-logo">
+        <img src="logo.svg" alt="CodeSense" class="nav-logo-icon" />
+        <span class="nav-logo-text"><span class="logo-code">Code</span><span class="logo-sense">Sense</span></span>
+        <span class="nav-logo-tag">AI Detector</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="detector.html" class="active">Detector</a></li>
+        <li><a href="how-it-works.html">How It Works</a></li>
+        <li><a href="model-stats.html">Model Stats</a></li>
+        <li><a href="about.html">About</a></li>
+        <li><a href="detector.html" class="nav-cta">Try It →</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="container">
+      <span class="section-label">AI Detector</span>
+      <h1>Paste your code</h1>
+      <p>We'll extract 22 features and classify the source using our Random Forest model.</p>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <section>
+    <div class="container">
+      <div class="detector-layout">
+
+        <!-- Left: Code Input + Results -->
+        <div>
+          <!-- Code Area -->
+          <div class="code-area-wrap">
+            <div class="code-area-header">
+              <div class="dot-group">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-area-lang">python</span>
+            </div>
+            <textarea
+              id="code-input"
+              placeholder="# Paste your Python code snippet here...
+# The more code you paste, the more accurate the result.
+
+def example_function(data):
+    ..."
+              spellcheck="false"
+              autocomplete="off"
+            ></textarea>
+          </div>
+
+          <div class="analyze-bar">
+            <span class="char-count" id="char-count">0 characters</span>
+            <div style="display:flex; gap: var(--space-sm);">
+              <button class="btn btn--secondary" id="clear-btn">Clear</button>
+              <button class="btn btn--primary" id="analyze-btn">
+                <span id="btn-text">Analyze Code</span>
+                <span id="btn-spinner" class="spinner" style="display:none;"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Error message -->
+          <div id="error-msg" style="display:none; margin-top: var(--space-md); padding: 12px 16px; background: #FFF0EE; border: 1px solid #FFD0C8; border-radius: 10px; color: #8B3A2E; font-size: 0.875rem;"></div>
+
+          <!-- Results Section -->
+          <div id="result-section">
+            <div class="divider"></div>
+
+            <!-- Winner Banner -->
+            <div class="winner-banner" id="winner-banner">
+              <div class="winner-icon" id="winner-icon">🤖</div>
+              <div>
+                <div class="winner-label-sm">Detected Source</div>
+                <div class="winner-name" id="winner-name">—</div>
+              </div>
+              <div class="confidence-chip">
+                <div class="confidence-big" id="confidence-pct">—</div>
+                <div class="confidence-sub">Confidence</div>
+              </div>
+            </div>
+
+            <!-- Tabs -->
+            <div style="margin-top: var(--space-xl);">
+              <div class="result-tabs">
+                <button class="result-tab active" data-tab="scores" id="tab-scores">Confidence Scores</button>
+                <button class="result-tab" data-tab="reasons" id="tab-reasons">Top Reasons</button>
+                <button class="result-tab" data-tab="features" id="tab-features">All Features</button>
+              </div>
+
+              <!-- Tab: Scores -->
+              <div class="tab-pane active" id="pane-scores">
+                <div class="confidence-bar-wrap" id="confidence-bars"></div>
+              </div>
+
+              <!-- Tab: Reasons -->
+              <div class="tab-pane" id="pane-reasons">
+                <p style="margin-bottom: var(--space-md); font-size: 0.875rem;">
+                  The top 5 features that most influenced this prediction, ranked by importance to the model.
+                </p>
+                <div id="reasons-list"></div>
+              </div>
+
+              <!-- Tab: Features -->
+              <div class="tab-pane" id="pane-features">
+                <p style="margin-bottom: var(--space-md); font-size: 0.875rem;">
+                  All 22 measured features for this snippet.
+                </p>
+                <div class="features-grid" id="features-grid"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Sidebar -->
+        <div style="position: sticky; top: 90px;">
+          <div class="card" style="margin-bottom: var(--space-md);">
+            <div class="sidebar-section">
+              <h4>Load a sample</h4>
+              <p style="font-size: 0.8rem; margin-bottom: var(--space-md);">Try with a pre-loaded snippet to see how the detector works.</p>
+              <div class="sample-grid">
+                <button class="sample-btn" id="sample-human" onclick="loadSample('human')">
+                  <span class="class-dot dot--human"></span> Human
+                </button>
+                <button class="sample-btn" id="sample-chatgpt" onclick="loadSample('chatgpt')">
+                  <span class="class-dot dot--chatgpt"></span> ChatGPT
+                </button>
+                <button class="sample-btn" id="sample-copilot" onclick="loadSample('copilot')">
+                  <span class="class-dot dot--copilot"></span> Copilot
+                </button>
+                <button class="sample-btn" id="sample-claude" onclick="loadSample('claude')">
+                  <span class="class-dot dot--claude"></span> Claude
+                </button>
+                <button class="sample-btn" id="sample-gemini" onclick="loadSample('gemini')" style="grid-column: span 2;">
+                  <span class="class-dot dot--gemini"></span> Gemini
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="sidebar-section">
+              <h4>Tips for better results</h4>
+              <div class="tip-item">
+                <div class="tip-icon">📏</div>
+                <div class="tip-text">Paste at least 10–15 lines for accurate results.</div>
+              </div>
+              <div class="tip-item">
+                <div class="tip-icon">🐍</div>
+                <div class="tip-text">Model is trained on Python. Python snippets work best.</div>
+              </div>
+              <div class="tip-item">
+                <div class="tip-icon">🔢</div>
+                <div class="tip-text">Include functions, not just standalone statements.</div>
+              </div>
+            </div>
+            <div class="divider"></div>
+            <div class="sidebar-section" style="margin-bottom:0;">
+              <h4>Detected classes</h4>
+              <div style="margin-top: var(--space-sm); display: flex; flex-direction: column; gap: 8px;">
+                <div style="display:flex; gap:8px; align-items:center; font-size:0.825rem;"><span class="class-dot dot--human"></span> Human-written code</div>
+                <div style="display:flex; gap:8px; align-items:center; font-size:0.825rem;"><span class="class-dot dot--chatgpt"></span> ChatGPT (GPT-4)</div>
+                <div style="display:flex; gap:8px; align-items:center; font-size:0.825rem;"><span class="class-dot dot--copilot"></span> GitHub Copilot</div>
+                <div style="display:flex; gap:8px; align-items:center; font-size:0.825rem;"><span class="class-dot dot--claude"></span> Claude (Anthropic)</div>
+                <div style="display:flex; gap:8px; align-items:center; font-size:0.825rem;"><span class="class-dot dot--gemini"></span> Gemini (Google)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <p>CodeSense · AI vs Human Code Detector · Minor Project</p>
+      <p style="margin-top: 4px; color: var(--col-muted);">made by Yash Mishra</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    // ── Tab switching ──────────────────────────────────────────
+    document.querySelectorAll('.result-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.result-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('pane-' + tab.dataset.tab).classList.add('active');
+      });
+    });
+
+    // ── Char count ─────────────────────────────────────────────
+    const codeInput = document.getElementById('code-input');
+    const charCount = document.getElementById('char-count');
+    codeInput.addEventListener('input', () => {
+      const n = codeInput.value.length;
+      charCount.textContent = n + ' character' + (n !== 1 ? 's' : '');
+    });
+
+    // ── Clear ──────────────────────────────────────────────────
+    document.getElementById('clear-btn').addEventListener('click', () => {
+      codeInput.value = '';
+      charCount.textContent = '0 characters';
+      document.getElementById('result-section').classList.remove('visible');
+      document.getElementById('error-msg').style.display = 'none';
+    });
+  </script>
+</body>
+</html>

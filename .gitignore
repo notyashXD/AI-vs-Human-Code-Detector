@@ -1,0 +1,75 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+venv/
+env/
+ENV/
+.venv/
+backend/venv/
+
+# Environment variables & secrets
+.env
+.env.*
+*.secret
+
+# IDEs and Text Editors
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# Operating System files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Documents, Presentations, and Reports (Excluded as per repository policy)
+*.pdf
+*.docx
+*.doc
+*.pptx
+*.ppt
+~$*
+ScienceDirect_articles_*
+synopsis_assets/
+scratch/
+
+# Temporary and build artifacts
+build_exact_vidhi_report.py
+build_full_synopsis.py
+create_ai_vs_human_ppt.py
+create_presentation.py
+insert_diagrams.py
+update_ppt_title.py
+verify_report.py
+all_project_diagrams.png
+unified_system_diagram.jpg
+*.log
