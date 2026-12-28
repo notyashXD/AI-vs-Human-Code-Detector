@@ -63,13 +63,16 @@ synopsis_assets/
 scratch/
 
 # Temporary and build artifacts
+GEMINI.md
 build_exact_vidhi_report.py
+build_final_presentation.py
 build_full_synopsis.py
 create_ai_vs_human_ppt.py
 create_presentation.py
 insert_diagrams.py
 update_ppt_title.py
 verify_report.py
+scripts/generate_ppt_visuals.py
 all_project_diagrams.png
 unified_system_diagram.jpg
 *.log

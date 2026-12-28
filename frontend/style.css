@@ -610,8 +610,11 @@ footer p { font-size: 0.85rem; color: var(--col-muted); }
 }
 
 .animate-fade-up {
-  animation: fadeUp 0.6s var(--ease) forwards;
-  opacity: 0;
+  animation: fadeUp 0.55s var(--ease) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up { animation: none; opacity: 1; }
 }
 
 .delay-1 { animation-delay: 0.1s; }

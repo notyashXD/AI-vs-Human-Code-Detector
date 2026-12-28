@@ -190,6 +190,209 @@
     .reason-name { flex: 1; font-size: 0.875rem; font-weight: 500; color: var(--col-text); }
     .reason-val  { font-size: 0.875rem; font-weight: 700; color: var(--col-brown); min-width: 50px; text-align: right; }
     .reason-imp  { font-size: 0.75rem; color: var(--col-muted); min-width: 80px; text-align: right; }
+
+    /* Mode switcher */
+    .mode-switch {
+      display: inline-flex;
+      gap: 6px;
+      padding: 5px;
+      background: var(--col-surface);
+      border: 1px solid var(--col-border);
+      border-radius: var(--radius-md);
+      margin-bottom: var(--space-lg);
+      flex-wrap: wrap;
+    }
+
+    .mode-btn {
+      font-family: var(--font-body);
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 10px 18px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--col-muted);
+      cursor: pointer;
+      transition: all var(--dur) var(--ease);
+    }
+
+    .mode-btn.active {
+      background: var(--col-card);
+      color: var(--col-brown-dark);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* ZIP dropzone */
+    .zip-dropzone {
+      border: 2px dashed var(--col-border);
+      border-radius: var(--radius-lg);
+      background: var(--col-card);
+      padding: var(--space-2xl) var(--space-xl);
+      text-align: center;
+      cursor: pointer;
+      transition: all var(--dur) var(--ease);
+    }
+
+    .zip-dropzone:hover,
+    .zip-dropzone.dragover {
+      border-color: var(--col-brown);
+      background: var(--col-surface);
+    }
+
+    .zip-drop-icon {
+      font-size: 2.6rem;
+      margin-bottom: var(--space-sm);
+    }
+
+    .zip-selected-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: var(--space-md);
+      padding: 6px 14px;
+      background: var(--col-rose-light);
+      color: var(--col-brown-dark);
+      border-radius: 100px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    /* Project Human vs AI Split Meter */
+    .split-card {
+      background: var(--col-card);
+      border: 1px solid var(--col-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-lg);
+      margin-top: var(--space-lg);
+    }
+
+    .split-bar-track {
+      height: 16px;
+      background: var(--col-surface);
+      border-radius: 100px;
+      overflow: hidden;
+      display: flex;
+      margin: 10px 0;
+    }
+
+    .split-human {
+      background: var(--col-human);
+      height: 100%;
+      transition: width 0.8s var(--ease);
+    }
+
+    .split-ai {
+      background: var(--col-brown);
+      height: 100%;
+      transition: width 0.8s var(--ease);
+    }
+
+    .split-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .zip-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+
+    @media (max-width: 650px) {
+      .zip-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .zip-kpi {
+      background: var(--col-card);
+      border: 1px solid var(--col-border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      text-align: center;
+    }
+
+    .zip-kpi-val {
+      font-family: var(--font-heading);
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--col-brown-dark);
+    }
+
+    .zip-kpi-lbl {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--col-muted);
+    }
+
+    /* File breakdown table */
+    .file-filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: var(--space-md);
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      padding: 5px 12px;
+      border-radius: 100px;
+      border: 1px solid var(--col-border);
+      background: var(--col-surface);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--col-muted);
+      cursor: pointer;
+    }
+
+    .filter-pill.active {
+      background: var(--col-brown);
+      color: var(--col-bg);
+      border-color: var(--col-brown);
+    }
+
+    .zip-file-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--col-border);
+      border-radius: var(--radius-md);
+      background: var(--col-card);
+    }
+
+    .zip-file-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .zip-file-table th {
+      background: var(--col-surface);
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 600;
+      color: var(--col-brown-dark);
+      border-bottom: 1px solid var(--col-border);
+    }
+
+    .zip-file-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--col-border);
+      color: var(--col-text);
+      vertical-align: middle;
+    }
+
+    .zip-file-table tr:last-child td { border-bottom: none; }
+    .file-path-cell { font-family: monospace; font-size: 0.78rem; word-break: break-all; }
+    .cat-pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 100px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .cat-pill--human { background: #D4EDDA; color: #2D6A4F; }
+    .cat-pill--ai    { background: #FCE8E4; color: #8B3A2E; }
   </style>
 </head>
 <body>
@@ -217,8 +420,8 @@
   <div class="page-header">
     <div class="container">
       <span class="section-label">AI Detector</span>
-      <h1>Paste your code</h1>
-      <p>We'll extract 22 features and classify the source using our Random Forest model.</p>
+      <h1>Analyze Code or Whole Project</h1>
+      <p>Paste a snippet or upload your entire project as a <code>.zip</code> archive — we extract 22 stylometric clues to tell if it was built by AI or a real human.</p>
     </div>
   </div>
 
@@ -227,86 +430,215 @@
     <div class="container">
       <div class="detector-layout">
 
-        <!-- Left: Code Input + Results -->
+        <!-- Left: Code Input OR Project ZIP + Results -->
         <div>
-          <!-- Code Area -->
-          <div class="code-area-wrap">
-            <div class="code-area-header">
-              <div class="dot-group">
-                <span></span><span></span><span></span>
+          <!-- Mode Switcher -->
+          <div class="mode-switch" role="tablist">
+            <button class="mode-btn active" id="mode-btn-snippet" type="button">📝 Paste Code Snippet</button>
+            <button class="mode-btn" id="mode-btn-zip" type="button">📦 Upload Project ZIP</button>
+          </div>
+
+          <!-- MODE 1: Snippet Panel -->
+          <div id="snippet-panel">
+            <!-- Code Area -->
+            <div class="code-area-wrap">
+              <div class="code-area-header">
+                <div class="dot-group">
+                  <span></span><span></span><span></span>
+                </div>
+                <span class="code-area-lang">python</span>
               </div>
-              <span class="code-area-lang">python</span>
-            </div>
-            <textarea
-              id="code-input"
-              placeholder="# Paste your Python code snippet here...
+              <textarea
+                id="code-input"
+                placeholder="# Paste your Python code snippet here...
 # The more code you paste, the more accurate the result.
 
 def example_function(data):
     ..."
-              spellcheck="false"
-              autocomplete="off"
-            ></textarea>
-          </div>
-
-          <div class="analyze-bar">
-            <span class="char-count" id="char-count">0 characters</span>
-            <div style="display:flex; gap: var(--space-sm);">
-              <button class="btn btn--secondary" id="clear-btn">Clear</button>
-              <button class="btn btn--primary" id="analyze-btn">
-                <span id="btn-text">Analyze Code</span>
-                <span id="btn-spinner" class="spinner" style="display:none;"></span>
-              </button>
+                spellcheck="false"
+                autocomplete="off"
+              ></textarea>
             </div>
-          </div>
 
-          <!-- Error message -->
-          <div id="error-msg" style="display:none; margin-top: var(--space-md); padding: 12px 16px; background: #FFF0EE; border: 1px solid #FFD0C8; border-radius: 10px; color: #8B3A2E; font-size: 0.875rem;"></div>
-
-          <!-- Results Section -->
-          <div id="result-section">
-            <div class="divider"></div>
-
-            <!-- Winner Banner -->
-            <div class="winner-banner" id="winner-banner">
-              <div class="winner-icon" id="winner-icon">🤖</div>
-              <div>
-                <div class="winner-label-sm">Detected Source</div>
-                <div class="winner-name" id="winner-name">—</div>
-              </div>
-              <div class="confidence-chip">
-                <div class="confidence-big" id="confidence-pct">—</div>
-                <div class="confidence-sub">Confidence</div>
+            <div class="analyze-bar">
+              <span class="char-count" id="char-count">0 characters</span>
+              <div style="display:flex; gap: var(--space-sm);">
+                <button class="btn btn--secondary" id="clear-btn">Clear</button>
+                <button class="btn btn--primary" id="analyze-btn">
+                  <span id="btn-text">Analyze Code</span>
+                  <span id="btn-spinner" class="spinner" style="display:none;"></span>
+                </button>
               </div>
             </div>
 
-            <!-- Tabs -->
-            <div style="margin-top: var(--space-xl);">
-              <div class="result-tabs">
-                <button class="result-tab active" data-tab="scores" id="tab-scores">Confidence Scores</button>
-                <button class="result-tab" data-tab="reasons" id="tab-reasons">Top Reasons</button>
-                <button class="result-tab" data-tab="features" id="tab-features">All Features</button>
+            <!-- Error message -->
+            <div id="error-msg" style="display:none; margin-top: var(--space-md); padding: 12px 16px; background: #FFF0EE; border: 1px solid #FFD0C8; border-radius: 10px; color: #8B3A2E; font-size: 0.875rem;"></div>
+
+            <!-- Results Section -->
+            <div id="result-section">
+              <div class="divider"></div>
+
+              <!-- Winner Banner -->
+              <div class="winner-banner" id="winner-banner">
+                <div class="winner-icon" id="winner-icon">🤖</div>
+                <div>
+                  <div class="winner-label-sm">Detected Source</div>
+                  <div class="winner-name" id="winner-name">—</div>
+                </div>
+                <div class="confidence-chip">
+                  <div class="confidence-big" id="confidence-pct">—</div>
+                  <div class="confidence-sub">Confidence</div>
+                </div>
               </div>
 
-              <!-- Tab: Scores -->
-              <div class="tab-pane active" id="pane-scores">
-                <div class="confidence-bar-wrap" id="confidence-bars"></div>
+              <!-- Tabs -->
+              <div style="margin-top: var(--space-xl);">
+                <div class="result-tabs">
+                  <button class="result-tab active" data-tab="scores" id="tab-scores">Confidence Scores</button>
+                  <button class="result-tab" data-tab="reasons" id="tab-reasons">Top Reasons</button>
+                  <button class="result-tab" data-tab="features" id="tab-features">All Features</button>
+                </div>
+
+                <!-- Tab: Scores -->
+                <div class="tab-pane active" id="pane-scores">
+                  <div class="confidence-bar-wrap" id="confidence-bars"></div>
+                </div>
+
+                <!-- Tab: Reasons -->
+                <div class="tab-pane" id="pane-reasons">
+                  <p style="margin-bottom: var(--space-md); font-size: 0.875rem;">
+                    The top 5 features that most influenced this prediction, ranked by importance to the model.
+                  </p>
+                  <div id="reasons-list"></div>
+                </div>
+
+                <!-- Tab: Features -->
+                <div class="tab-pane" id="pane-features">
+                  <p style="margin-bottom: var(--space-md); font-size: 0.875rem;">
+                    All 22 measured features for this snippet.
+                  </p>
+                  <div class="features-grid" id="features-grid"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 2: Whole Project ZIP Panel -->
+          <div id="zip-panel" style="display:none;">
+            <div class="zip-dropzone" id="zip-dropzone">
+              <input type="file" id="zip-file-input" accept=".zip,application/zip,application/x-zip-compressed" style="display:none;" />
+              <div class="zip-drop-icon">📦</div>
+              <h3 style="margin-bottom: 6px; font-size: 1.25rem;">Drop your project ZIP here</h3>
+              <p style="font-size: 0.88rem; max-width: 440px; margin: 0 auto;">
+                Or click to browse a <code>.zip</code> file (up to 25 MB). We automatically skip
+                <code>node_modules</code>, <code>venv</code>, and <code>.git</code>, and scan all code files in RAM.
+              </p>
+              <div id="zip-selected-pill" class="zip-selected-pill" style="display:none;"></div>
+            </div>
+
+            <div class="analyze-bar">
+              <span class="char-count" id="zip-file-status">No .zip selected</span>
+              <div style="display:flex; gap: var(--space-sm);">
+                <button class="btn btn--secondary" id="zip-clear-btn" type="button">Clear</button>
+                <button class="btn btn--primary" id="zip-analyze-btn" type="button">
+                  <span id="zip-btn-text">Analyze Project ZIP</span>
+                  <span id="zip-btn-spinner" class="spinner" style="display:none;"></span>
+                </button>
+              </div>
+            </div>
+
+            <div id="zip-error-msg" style="display:none; margin-top: var(--space-md); padding: 12px 16px; background: #FFF0EE; border: 1px solid #FFD0C8; border-radius: 10px; color: #8B3A2E; font-size: 0.875rem;"></div>
+
+            <!-- ZIP Results Section -->
+            <div id="zip-result-section" style="display:none; margin-top: var(--space-xl);">
+              <div class="divider"></div>
+
+              <div class="winner-banner">
+                <div class="winner-icon" id="zip-winner-icon">🤖</div>
+                <div>
+                  <div class="winner-label-sm">Whole Project Verdict</div>
+                  <div class="winner-name" id="zip-winner-name">—</div>
+                  <div style="font-size: 0.85rem; color: var(--col-muted); margin-top: 4px;" id="zip-winner-sub">—</div>
+                </div>
+                <div class="confidence-chip">
+                  <div class="confidence-big" id="zip-headline-pct">—</div>
+                  <div class="confidence-sub" id="zip-headline-sub">Share</div>
+                </div>
               </div>
 
-              <!-- Tab: Reasons -->
-              <div class="tab-pane" id="pane-reasons">
-                <p style="margin-bottom: var(--space-md); font-size: 0.875rem;">
-                  The top 5 features that most influenced this prediction, ranked by importance to the model.
-                </p>
-                <div id="reasons-list"></div>
+              <!-- Human vs AI Split Meter -->
+              <div class="split-card">
+                <div class="split-legend">
+                  <span style="color: #4D7458;" id="zip-human-lbl">👤 Real Human: —%</span>
+                  <span style="color: var(--col-brown-dark);" id="zip-ai-lbl">🤖 Built with AI: —%</span>
+                </div>
+                <div class="split-bar-track">
+                  <div class="split-human" id="zip-split-human" style="width:0%"></div>
+                  <div class="split-ai" id="zip-split-ai" style="width:0%"></div>
+                </div>
+                <div id="zip-lang-pills" style="display:flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;"></div>
               </div>
 
-              <!-- Tab: Features -->
-              <div class="tab-pane" id="pane-features">
-                <p style="margin-bottom: var(--space-md); font-size: 0.875rem;">
-                  All 22 measured features for this snippet.
-                </p>
-                <div class="features-grid" id="features-grid"></div>
+              <!-- 4 KPI boxes -->
+              <div class="zip-kpi-grid">
+                <div class="zip-kpi">
+                  <div class="zip-kpi-val" id="zip-kpi-files">0</div>
+                  <div class="zip-kpi-lbl">Files Analyzed</div>
+                </div>
+                <div class="zip-kpi">
+                  <div class="zip-kpi-val" id="zip-kpi-lines">0</div>
+                  <div class="zip-kpi-lbl">Lines of Code</div>
+                </div>
+                <div class="zip-kpi">
+                  <div class="zip-kpi-val" id="zip-kpi-ai-files">0</div>
+                  <div class="zip-kpi-lbl">AI Flagged Files</div>
+                </div>
+                <div class="zip-kpi">
+                  <div class="zip-kpi-val" id="zip-kpi-human-files">0</div>
+                  <div class="zip-kpi-lbl">Human Files</div>
+                </div>
+              </div>
+
+              <!-- ZIP Tabs -->
+              <div style="margin-top: var(--space-xl);">
+                <div class="result-tabs">
+                  <button class="result-tab zip-tab active" data-zip-tab="scores" type="button">5-Class Breakdown</button>
+                  <button class="result-tab zip-tab" data-zip-tab="files" type="button">File-by-File Report</button>
+                  <button class="result-tab zip-tab" data-zip-tab="reasons" type="button">Top Project Clues</button>
+                </div>
+
+                <div class="tab-pane zip-pane active" id="zip-pane-scores">
+                  <div class="confidence-bar-wrap" id="zip-confidence-bars"></div>
+                </div>
+
+                <div class="tab-pane zip-pane" id="zip-pane-files">
+                  <div class="file-filter-bar">
+                    <button class="filter-pill active" data-file-filter="all" type="button">All Files</button>
+                    <button class="filter-pill" data-file-filter="AI" type="button">AI Flagged</button>
+                    <button class="filter-pill" data-file-filter="Human" type="button">Human Written</button>
+                  </div>
+                  <div class="zip-file-table-wrap">
+                    <table class="zip-file-table">
+                      <thead>
+                        <tr>
+                          <th>File Path</th>
+                          <th>Lines</th>
+                          <th>Type</th>
+                          <th>Detected Source</th>
+                          <th>Confidence</th>
+                        </tr>
+                      </thead>
+                      <tbody id="zip-files-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="tab-pane zip-pane" id="zip-pane-reasons">
+                  <p style="margin-bottom: var(--space-md); font-size: 0.875rem;">
+                    Average stylometric signals across all analyzed source files in this project archive.
+                  </p>
+                  <div id="zip-reasons-list"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -343,15 +675,15 @@ def example_function(data):
               <h4>Tips for better results</h4>
               <div class="tip-item">
                 <div class="tip-icon">📏</div>
-                <div class="tip-text">Paste at least 10–15 lines for accurate results.</div>
+                <div class="tip-text">Paste at least 10–15 lines for accurate snippet results.</div>
+              </div>
+              <div class="tip-item">
+                <div class="tip-icon">📦</div>
+                <div class="tip-text">Want to check a full app? Switch to <strong>Upload Project ZIP</strong> to scan all code files together.</div>
               </div>
               <div class="tip-item">
                 <div class="tip-icon">🐍</div>
-                <div class="tip-text">Model is trained on Python. Python snippets work best.</div>
-              </div>
-              <div class="tip-item">
-                <div class="tip-icon">🔢</div>
-                <div class="tip-text">Include functions, not just standalone statements.</div>
+                <div class="tip-text">Best on Python, plus supports JS/TS, C/C++, Java &amp; Go source patterns.</div>
               </div>
             </div>
             <div class="divider"></div>
@@ -382,13 +714,23 @@ def example_function(data):
 
   <script src="app.js"></script>
   <script>
-    // ── Tab switching ──────────────────────────────────────────
-    document.querySelectorAll('.result-tab').forEach(tab => {
+    // ── Snippet Tab switching ──────────────────────────────────
+    document.querySelectorAll('.result-tab[data-tab]').forEach(tab => {
       tab.addEventListener('click', () => {
-        document.querySelectorAll('.result-tab').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.result-tab[data-tab]').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-pane[id^="pane-"]').forEach(p => p.classList.remove('active'));
         tab.classList.add('active');
         document.getElementById('pane-' + tab.dataset.tab).classList.add('active');
+      });
+    });
+
+    // ── ZIP Tab switching ──────────────────────────────────────
+    document.querySelectorAll('.zip-tab[data-zip-tab]').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.zip-tab[data-zip-tab]').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.zip-pane').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('zip-pane-' + tab.dataset.zipTab).classList.add('active');
       });
     });
 

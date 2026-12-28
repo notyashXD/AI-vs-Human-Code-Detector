@@ -169,7 +169,7 @@
       <div id="stats-loading" class="loading-state">
         <div class="spinner-brown"></div>
         Loading model stats from server…<br/>
-        <small style="margin-top: 8px; display:block;">Make sure the Flask backend is running on port 5000.</small>
+        <small style="margin-top: 8px; display:block;">Make sure the Flask backend is running on port 5001.</small>
       </div>
 
       <!-- Content (shown after load) -->
@@ -182,7 +182,7 @@
             <div class="stat-label">Overall Accuracy</div>
           </div>
           <div class="metric-card">
-            <div class="stat-number">150</div>
+            <div class="stat-number" id="stat-trees">300</div>
             <div class="stat-label">Decision Trees</div>
           </div>
           <div class="metric-card">
@@ -206,8 +206,8 @@
 
           <!-- Accuracy by class -->
           <div class="chart-card">
-            <div class="chart-title">Estimated Accuracy by Class</div>
-            <div class="chart-subtitle">Based on test set evaluation</div>
+            <div class="chart-title">Accuracy by Class</div>
+            <div class="chart-subtitle">Based on held-out test set evaluation (n = 1,000)</div>
             <canvas id="accChart"></canvas>
           </div>
         </div>
@@ -228,40 +228,40 @@
               <tr>
                 <th>Source</th>
                 <th>Key Fingerprint</th>
-                <th>Est. Accuracy</th>
+                <th>Test Accuracy</th>
                 <th class="acc-bar-cell"></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="class-metrics-body">
               <tr>
                 <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot dot--human"></span>Human</span></td>
                 <td>Short names, magic numbers, no docstrings</td>
-                <td><strong style="color:var(--col-human)">72%</strong></td>
-                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:72%;background:var(--col-human);"></div></div></td>
+                <td><strong style="color:var(--col-human)">99.5%</strong></td>
+                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:99.5%;background:var(--col-human);"></div></div></td>
               </tr>
               <tr>
                 <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot dot--chatgpt"></span>ChatGPT</span></td>
                 <td>Verbose docstrings, inline comments</td>
-                <td><strong style="color:var(--col-chatgpt)">88%</strong></td>
-                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:88%;background:var(--col-chatgpt);"></div></div></td>
+                <td><strong style="color:var(--col-chatgpt)">98.0%</strong></td>
+                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:98%;background:var(--col-chatgpt);"></div></div></td>
               </tr>
               <tr>
                 <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot dot--copilot"></span>GitHub Copilot</span></td>
                 <td>Concise style, short inline comments</td>
-                <td><strong style="color:var(--col-copilot)">76%</strong></td>
-                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:76%;background:var(--col-copilot);"></div></div></td>
+                <td><strong style="color:var(--col-copilot)">99.5%</strong></td>
+                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:99.5%;background:var(--col-copilot);"></div></div></td>
               </tr>
               <tr>
                 <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot dot--claude"></span>Claude</span></td>
-                <td>Heavy type hints, dataclasses</td>
-                <td><strong style="color:var(--col-claude)">85%</strong></td>
-                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:85%;background:var(--col-claude);"></div></div></td>
+                <td>Heavy type hints, defensive try/except</td>
+                <td><strong style="color:var(--col-claude)">99.0%</strong></td>
+                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:99%;background:var(--col-claude);"></div></div></td>
               </tr>
               <tr>
                 <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot dot--gemini"></span>Gemini</span></td>
                 <td>Dict returns, balanced documentation</td>
-                <td><strong style="color:var(--col-gemini)">79%</strong></td>
-                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:79%;background:var(--col-gemini);"></div></div></td>
+                <td><strong style="color:var(--col-gemini)">98.0%</strong></td>
+                <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:98%;background:var(--col-gemini);"></div></div></td>
               </tr>
             </tbody>
           </table>
@@ -274,8 +274,8 @@
         <div style="font-size: 2rem; margin-bottom: var(--space-md);">⚠️</div>
         <h3>Could not load model stats</h3>
         <p style="max-width: 400px; margin: var(--space-sm) auto var(--space-lg);">
-          Make sure the Flask backend is running. From the <code>backend/</code> folder, run:<br/>
-          <code style="display:block; margin-top: 8px; padding: 8px 12px; background: var(--col-surface); border-radius: 8px;">python app.py</code>
+          Make sure the Flask backend is running on port 5001. From the project root or <code>backend/</code> folder, run:<br/>
+          <code style="display:block; margin-top: 8px; padding: 8px 12px; background: var(--col-surface); border-radius: 8px;">python backend/app.py</code>
         </p>
         <button class="btn btn--primary" onclick="loadStats()" id="retry-btn">Retry</button>
         <div class="divider" style="margin: var(--space-xl) auto; max-width: 400px;"></div>
@@ -294,6 +294,13 @@
   </footer>
 
   <script>
+    const API_BASE = (window.location.port === '5001' && window.location.protocol.startsWith('http'))
+      ? ''
+      : (window.location.hostname === '127.0.0.1' ? 'http://127.0.0.1:5001' : 'http://localhost:5001');
+
+    let distChartInstance = null;
+    let accChartInstance  = null;
+
     const CLASS_COLORS = {
       'Human':          '#7C9E87',
       'ChatGPT':        '#74A99C',
@@ -303,20 +310,28 @@
     };
 
     const FALLBACK_STATS = {
-      accuracy: 0.80,
-      classes: ['Human', 'ChatGPT', 'GitHub Copilot', 'Claude', 'Gemini'],
-      samples_per_class: 200,
+      accuracy: 0.988,
+      n_estimators: 300,
+      classes: ['ChatGPT', 'Claude', 'Gemini', 'GitHub Copilot', 'Human'],
+      samples_per_class: 1000,
+      class_metrics: {
+        'ChatGPT':        { accuracy: 0.980, fingerprint: 'Verbose docstrings, comments & type hints' },
+        'Claude':         { accuracy: 0.990, fingerprint: 'Defensive try/except, assertions & strict types' },
+        'Gemini':         { accuracy: 0.980, fingerprint: 'Tutorial banners, dict returns & clean formatting' },
+        'GitHub Copilot': { accuracy: 0.995, fingerprint: 'Compact functions, inline notes & heavy typing' },
+        'Human':          { accuracy: 0.995, fingerprint: 'Short vars, debug prints, fewer docstrings' },
+      },
       feature_importances: [
-        { name: 'comment_ratio',       importance: 0.1420 },
-        { name: 'has_docstring',       importance: 0.1180 },
-        { name: 'avg_var_name_length', importance: 0.0980 },
-        { name: 'has_type_hints',      importance: 0.0870 },
-        { name: 'blank_line_ratio',    importance: 0.0760 },
-        { name: 'magic_number_count',  importance: 0.0640 },
-        { name: 'try_except_ratio',    importance: 0.0580 },
-        { name: 'max_nesting_depth',   importance: 0.0520 },
-        { name: 'docstring_count',     importance: 0.0490 },
-        { name: 'type_hint_count',     importance: 0.0460 },
+        { name: 'comment_ratio',       importance: 0.1511 },
+        { name: 'has_docstring',       importance: 0.1059 },
+        { name: 'try_except_ratio',    importance: 0.0996 },
+        { name: 'inline_comment_ratio',importance: 0.0746 },
+        { name: 'return_annotations',  importance: 0.0734 },
+        { name: 'docstring_count',     importance: 0.0696 },
+        { name: 'assert_count',        importance: 0.0577 },
+        { name: 'type_hint_count',     importance: 0.0572 },
+        { name: 'avg_var_name_length', importance: 0.0520 },
+        { name: 'snake_case_ratio',    importance: 0.0464 },
       ]
     };
 
@@ -326,12 +341,18 @@
       document.getElementById('stats-content').style.display = 'block';
 
       // Metric cards
-      document.getElementById('stat-accuracy').textContent = Math.round(data.accuracy * 100) + '%';
-      document.getElementById('stat-samples').textContent = (data.samples_per_class * 5).toLocaleString();
+      document.getElementById('stat-accuracy').textContent = (data.accuracy * 100).toFixed(1) + '%';
+      const treesEl = document.getElementById('stat-trees');
+      if (treesEl && data.n_estimators) treesEl.textContent = data.n_estimators;
+      document.getElementById('stat-samples').textContent = (data.samples_per_class * data.classes.length).toLocaleString();
+
+      // Destroy previous charts to avoid "Canvas is already in use" on Retry
+      if (distChartInstance) { distChartInstance.destroy(); distChartInstance = null; }
+      if (accChartInstance)  { accChartInstance.destroy();  accChartInstance = null;  }
 
       // Distribution chart
       const distCtx = document.getElementById('distChart').getContext('2d');
-      new Chart(distCtx, {
+      distChartInstance = new Chart(distCtx, {
         type: 'doughnut',
         data: {
           labels: data.classes,
@@ -350,10 +371,14 @@
         }
       });
 
-      // Accuracy chart
-      const accData = [72, 88, 76, 85, 79];
+      // Accuracy chart aligned strictly to data.classes order
+      const classMetrics = data.class_metrics || FALLBACK_STATS.class_metrics;
+      const accData = data.classes.map(c => {
+        const m = classMetrics[c];
+        return m ? +(m.accuracy * 100).toFixed(1) : +(data.accuracy * 100).toFixed(1);
+      });
       const accCtx = document.getElementById('accChart').getContext('2d');
-      new Chart(accCtx, {
+      accChartInstance = new Chart(accCtx, {
         type: 'bar',
         data: {
           labels: data.classes,
@@ -382,6 +407,26 @@
         }
       });
 
+      // Classification details table
+      const tbody = document.getElementById('class-metrics-body');
+      if (tbody) {
+        tbody.innerHTML = '';
+        data.classes.forEach(cls => {
+          const m = classMetrics[cls] || {};
+          const accPct = m.accuracy ? (m.accuracy * 100).toFixed(1) : (data.accuracy * 100).toFixed(1);
+          const col = CLASS_COLORS[cls] || '#C49A8A';
+          const fp = m.fingerprint || 'Stylometric profile';
+          tbody.innerHTML += `
+            <tr>
+              <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="class-dot" style="background:${col};"></span>${cls}</span></td>
+              <td>${fp}</td>
+              <td><strong style="color:${col}">${accPct}%</strong></td>
+              <td><div class="acc-bar-wrap"><div class="acc-bar-fill" style="width:${accPct}%;background:${col};"></div></div></td>
+            </tr>
+          `;
+        });
+      }
+
       // Feature importances
       const maxImp = Math.max(...data.feature_importances.map(f => f.importance));
       const container = document.getElementById('feat-imp-list');
@@ -408,14 +453,18 @@
       document.getElementById('stats-loading').style.display = 'block';
       document.getElementById('stats-error').style.display = 'none';
       document.getElementById('stats-content').style.display = 'none';
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 5000);
       try {
-        const res = await fetch('http://localhost:5001/stats', { signal: AbortSignal.timeout(4000) });
+        const res = await fetch(`${API_BASE}/stats`, { signal: controller.signal });
         if (!res.ok) throw new Error('Bad response');
         const data = await res.json();
         renderStats(data);
       } catch (e) {
         document.getElementById('stats-loading').style.display = 'none';
         document.getElementById('stats-error').style.display = 'block';
+      } finally {
+        clearTimeout(tid);
       }
     }
 

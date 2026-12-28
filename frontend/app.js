@@ -3,7 +3,15 @@
  * Handles: analyze API call, result rendering, sample loading
  */
 
-const API_BASE = 'http://localhost:5001';
+const API_BASE = (window.location.port === '5001' && window.location.protocol.startsWith('http'))
+  ? ''
+  : (window.location.hostname === '127.0.0.1' ? 'http://127.0.0.1:5001' : 'http://localhost:5001');
+
+function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(id));
+}
 
 // ── Class config ───────────────────────────────────────────────────────────
 const CLASS_CONFIG = {
@@ -179,6 +187,7 @@ print(result)
 
 // ── Load sample ────────────────────────────────────────────────────────────
 function loadSample(type) {
+  switchDetectorMode('snippet');
   const input = document.getElementById('code-input');
   if (!input) return;
   input.value = SAMPLES[type] || '';
@@ -212,12 +221,11 @@ async function analyzeCode() {
   if (resultSection) resultSection.classList.remove('visible');
 
   try {
-    const res = await fetch(`${API_BASE}/analyze`, {
+    const res = await fetchWithTimeout(`${API_BASE}/analyze`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code }),
-      signal: AbortSignal.timeout(10000),
-    });
+    }, 10000);
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -229,9 +237,9 @@ async function analyzeCode() {
 
   } catch (err) {
     if (err.name === 'TimeoutError' || err.name === 'AbortError') {
-      showError('Request timed out. Make sure the Flask backend is running on port 5000.');
+      showError('Request timed out. Make sure the Flask backend is running on port 5001.');
     } else if (err.message.includes('fetch') || err.message.includes('Failed')) {
-      showError('Cannot reach the backend. Start it with: python app.py (in the backend folder)');
+      showError('Cannot reach the backend on port 5001. Start it with: python backend/app.py');
     } else {
       showError(err.message);
     }
@@ -273,8 +281,8 @@ function renderResult(data) {
 }
 
 // ── Confidence bars ────────────────────────────────────────────────────────
-function renderConfidenceBars(scores) {
-  const container = document.getElementById('confidence-bars');
+function renderConfidenceBars(scores, targetId = 'confidence-bars') {
+  const container = document.getElementById(targetId);
   if (!container) return;
   container.innerHTML = '';
 
@@ -304,8 +312,8 @@ function renderConfidenceBars(scores) {
 }
 
 // ── Reasons ────────────────────────────────────────────────────────────────
-function renderReasons(reasons) {
-  const container = document.getElementById('reasons-list');
+function renderReasons(reasons, targetId = 'reasons-list') {
+  const container = document.getElementById(targetId);
   if (!container) return;
   container.innerHTML = '';
 
@@ -371,8 +379,295 @@ function showError(msg) {
   el.style.display = 'block';
 }
 
-// ── Wire up analyze button ─────────────────────────────────────────────────
+// ── Whole Project ZIP Mode ─────────────────────────────────────────────────
+let selectedZipFile = null;
+let lastZipFiles = [];
+
+function switchDetectorMode(mode) {
+  const isZip = mode === 'zip';
+  const sPanel = document.getElementById('snippet-panel');
+  const zPanel = document.getElementById('zip-panel');
+  const sBtn   = document.getElementById('mode-btn-snippet');
+  const zBtn   = document.getElementById('mode-btn-zip');
+  if (!sPanel || !zPanel) return;
+
+  sPanel.style.display = isZip ? 'none' : 'block';
+  zPanel.style.display = isZip ? 'block' : 'none';
+  if (sBtn) sBtn.classList.toggle('active', !isZip);
+  if (zBtn) zBtn.classList.toggle('active', isZip);
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+}
+
+function setSelectedZip(file) {
+  const pill = document.getElementById('zip-selected-pill');
+  const status = document.getElementById('zip-file-status');
+  const errEl = document.getElementById('zip-error-msg');
+  if (errEl) errEl.style.display = 'none';
+
+  if (!file) {
+    selectedZipFile = null;
+    if (pill) pill.style.display = 'none';
+    if (status) status.textContent = 'No .zip selected';
+    return;
+  }
+
+  if (!file.name.toLowerCase().endsWith('.zip')) {
+    selectedZipFile = null;
+    if (pill) pill.style.display = 'none';
+    if (status) status.textContent = 'Invalid file selected';
+    showZipError('Please choose a valid .zip project archive.');
+    return;
+  }
+
+  selectedZipFile = file;
+  if (pill) {
+    pill.textContent = `📦 ${file.name} (${formatBytes(file.size)})`;
+    pill.style.display = 'inline-flex';
+  }
+  if (status) status.textContent = `Ready to scan: ${file.name} (${formatBytes(file.size)})`;
+}
+
+function showZipError(msg) {
+  const el = document.getElementById('zip-error-msg');
+  if (!el) return;
+  el.textContent = '⚠️ ' + msg;
+  el.style.display = 'block';
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderZipFilesTable(filter = 'all') {
+  const tbody = document.getElementById('zip-files-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  const rows = lastZipFiles.filter(f => filter === 'all' || f.category === filter);
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--col-muted); padding:20px;">No files match this filter.</td></tr>';
+    return;
+  }
+
+  rows.forEach(f => {
+    const tr = document.createElement('tr');
+    const badgeCls = f.category === 'Human' ? 'cat-pill--human' : 'cat-pill--ai';
+    const pct = Math.round(f.confidence * 100);
+    tr.innerHTML = `
+      <td class="file-path-cell">
+        <div><strong>${escapeHtml(f.path)}</strong></div>
+        <div style="font-family:var(--font-body); font-size:0.72rem; color:var(--col-muted); margin-top:2px;">${escapeHtml(f.top_signal)}</div>
+      </td>
+      <td>${f.lines}</td>
+      <td><span class="cat-pill ${badgeCls}">${f.category}</span></td>
+      <td>${escapeHtml(f.label)}</td>
+      <td><strong>${pct}%</strong></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function renderZipResult(data) {
+  const isHumanVerdict = data.project_verdict === 'Built by Real Human';
+  const isHybrid = data.project_verdict.includes('Hybrid');
+
+  const iconEl = document.getElementById('zip-winner-icon');
+  const nameEl = document.getElementById('zip-winner-name');
+  const subEl  = document.getElementById('zip-winner-sub');
+  const pctEl  = document.getElementById('zip-headline-pct');
+  const subPct = document.getElementById('zip-headline-sub');
+
+  if (iconEl) iconEl.textContent = isHumanVerdict ? '👤' : (isHybrid ? '🔀' : '🤖');
+  if (nameEl) nameEl.textContent = data.project_verdict;
+  if (subEl) {
+    subEl.textContent = `${data.archive_name} · Primary pattern: ${data.dominant_source} (${data.ai_files_count}/${data.files_analyzed} files AI-flagged)`;
+  }
+
+  if (pctEl && subPct) {
+    if (isHumanVerdict) {
+      pctEl.textContent = Math.round(data.human_percentage) + '%';
+      subPct.textContent = 'Real Human';
+    } else {
+      pctEl.textContent = Math.round(data.ai_percentage) + '%';
+      subPct.textContent = 'AI Estimated';
+    }
+  }
+
+  // Split bar
+  const hLbl = document.getElementById('zip-human-lbl');
+  const aLbl = document.getElementById('zip-ai-lbl');
+  const hBar = document.getElementById('zip-split-human');
+  const aBar = document.getElementById('zip-split-ai');
+  if (hLbl) hLbl.textContent = `👤 Real Human: ${data.human_percentage}%`;
+  if (aLbl) aLbl.textContent = `🤖 Built with AI: ${data.ai_percentage}%`;
+  if (hBar) hBar.style.width = `${data.human_percentage}%`;
+  if (aBar) aBar.style.width = `${data.ai_percentage}%`;
+
+  // Language pills
+  const langBox = document.getElementById('zip-lang-pills');
+  if (langBox) {
+    langBox.innerHTML = '';
+    Object.entries(data.language_breakdown || {}).forEach(([ext, cnt]) => {
+      const span = document.createElement('span');
+      span.className = 'tag-pill';
+      span.textContent = `${ext} (${cnt})`;
+      langBox.appendChild(span);
+    });
+    if (data.files_skipped > 0) {
+      const sk = document.createElement('span');
+      sk.className = 'tag-pill';
+      sk.style.background = 'var(--col-surface)';
+      sk.textContent = `Skipped non-code/vendor: ${data.files_skipped}`;
+      langBox.appendChild(sk);
+    }
+  }
+
+  // KPI counters
+  const setKpi = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  setKpi('zip-kpi-files', data.files_analyzed);
+  setKpi('zip-kpi-lines', Number(data.total_lines).toLocaleString());
+  setKpi('zip-kpi-ai-files', data.ai_files_count);
+  setKpi('zip-kpi-human-files', data.human_files_count);
+
+  // Breakdown tabs
+  renderConfidenceBars(data.all_scores, 'zip-confidence-bars');
+  renderReasons(data.top_reasons, 'zip-reasons-list');
+
+  lastZipFiles = data.files || [];
+  document.querySelectorAll('.filter-pill[data-file-filter]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.fileFilter === 'all');
+  });
+  renderZipFilesTable('all');
+
+  const section = document.getElementById('zip-result-section');
+  if (section) {
+    section.style.display = 'block';
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+async function analyzeProjectZip() {
+  const errEl   = document.getElementById('zip-error-msg');
+  const btn     = document.getElementById('zip-analyze-btn');
+  const btnText = document.getElementById('zip-btn-text');
+  const spinner = document.getElementById('zip-btn-spinner');
+  const resultSection = document.getElementById('zip-result-section');
+
+  if (!selectedZipFile) {
+    showZipError('Please drop or select a project .zip file first.');
+    return;
+  }
+
+  btn.disabled = true;
+  btnText.textContent = 'Scanning Project…';
+  spinner.style.display = 'inline-block';
+  if (errEl) errEl.style.display = 'none';
+  if (resultSection) resultSection.style.display = 'none';
+
+  try {
+    const formData = new FormData();
+    formData.append('file', selectedZipFile);
+
+    const res = await fetchWithTimeout(`${API_BASE}/analyze-zip`, {
+      method: 'POST',
+      body: formData,
+    }, 30000);
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to analyze ZIP archive');
+    }
+
+    const data = await res.json();
+    renderZipResult(data);
+  } catch (err) {
+    if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+      showZipError('Project scan timed out. Try a smaller .zip archive without build/vendor folders.');
+    } else if (err.message.includes('fetch') || err.message.includes('Failed')) {
+      showZipError('Cannot reach the backend on port 5001. Start it with: python backend/app.py');
+    } else {
+      showZipError(err.message);
+    }
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = 'Analyze Project ZIP';
+    spinner.style.display = 'none';
+  }
+}
+
+// ── Wire up buttons ────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   const btn = document.getElementById('analyze-btn');
   if (btn) btn.addEventListener('click', analyzeCode);
+
+  const input = document.getElementById('code-input');
+  if (input) {
+    input.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        analyzeCode();
+      }
+    });
+  }
+
+  const modeSnippetBtn = document.getElementById('mode-btn-snippet');
+  const modeZipBtn     = document.getElementById('mode-btn-zip');
+  if (modeSnippetBtn) modeSnippetBtn.addEventListener('click', () => switchDetectorMode('snippet'));
+  if (modeZipBtn)     modeZipBtn.addEventListener('click', () => switchDetectorMode('zip'));
+
+  if (new URLSearchParams(window.location.search).get('mode') === 'zip') {
+    switchDetectorMode('zip');
+  }
+
+  const dropzone  = document.getElementById('zip-dropzone');
+  const fileInput = document.getElementById('zip-file-input');
+  const zAnalyze  = document.getElementById('zip-analyze-btn');
+  const zClear    = document.getElementById('zip-clear-btn');
+
+  if (dropzone && fileInput) {
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        setSelectedZip(e.dataTransfer.files[0]);
+      }
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files && fileInput.files[0]) {
+        setSelectedZip(fileInput.files[0]);
+      }
+    });
+  }
+
+  if (zAnalyze) zAnalyze.addEventListener('click', analyzeProjectZip);
+  if (zClear) {
+    zClear.addEventListener('click', () => {
+      if (fileInput) fileInput.value = '';
+      setSelectedZip(null);
+      const sec = document.getElementById('zip-result-section');
+      if (sec) sec.style.display = 'none';
+    });
+  }
+
+  document.querySelectorAll('.filter-pill[data-file-filter]').forEach(fp => {
+    fp.addEventListener('click', () => {
+      document.querySelectorAll('.filter-pill[data-file-filter]').forEach(x => x.classList.remove('active'));
+      fp.classList.add('active');
+      renderZipFilesTable(fp.dataset.fileFilter);
+    });
+  });
 });

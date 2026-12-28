@@ -4,35 +4,65 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>How It Works — CodeSense</title>
-  <meta name="description" content="Learn how CodeSense uses feature engineering and a Random Forest classifier to detect AI-generated code." />
+  <meta name="description" content="A simple, step-by-step walkthrough of how CodeSense spots AI vs human code by looking at coding habits." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="style.css" />
   <style>
+    /* ── Analogy Callout ── */
+    .analogy-banner {
+      background: linear-gradient(135deg, var(--col-surface), var(--col-rose-light));
+      border: 1px solid var(--col-border);
+      border-radius: var(--radius-xl);
+      padding: var(--space-xl);
+      display: flex;
+      gap: var(--space-lg);
+      align-items: center;
+      margin-bottom: var(--space-2xl);
+    }
+
+    .analogy-icon {
+      width: 60px; height: 60px;
+      min-width: 60px;
+      border-radius: 16px;
+      background: var(--col-brown);
+      color: var(--col-bg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem;
+    }
+
+    @media (max-width: 650px) {
+      .analogy-banner { flex-direction: column; align-items: flex-start; }
+    }
+
     /* ── Step Cards ── */
     .step-section {
       display: grid;
-      grid-template-columns: 80px 1fr;
-      gap: var(--space-xl);
+      grid-template-columns: 72px 1fr;
+      gap: var(--space-lg);
       padding: var(--space-xl) 0;
       border-bottom: 1px solid var(--col-border);
     }
     .step-section:last-child { border-bottom: none; }
 
+    @media (max-width: 600px) {
+      .step-section { grid-template-columns: 1fr; gap: var(--space-md); }
+      .step-line { display: none; }
+    }
+
     .step-num-col {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0;
     }
 
     .step-circle {
-      width: 56px; height: 56px;
+      width: 52px; height: 52px;
       border-radius: 50%;
       background: var(--col-brown);
       color: var(--col-bg);
       display: flex; align-items: center; justify-content: center;
       font-family: var(--font-heading);
-      font-size: 1.4rem;
+      font-size: 1.3rem;
       font-weight: 700;
       flex-shrink: 0;
     }
@@ -41,51 +71,118 @@
       width: 2px;
       flex: 1;
       background: var(--col-border);
-      margin-top: 8px;
+      margin-top: 10px;
     }
 
-    .step-body { padding-top: 12px; }
+    .step-body { padding-top: 4px; }
     .step-body h3 { margin-bottom: var(--space-sm); }
-    .step-body p  { margin-bottom: var(--space-md); }
+    .step-body p  { margin-bottom: var(--space-md); font-size: 0.96rem; }
 
-    /* ── Feature Table ── */
-    .feature-table {
-      width: 100%;
-      border-collapse: collapse;
+    /* ── Habit Clue Cards Grid ── */
+    .clues-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: var(--space-md);
       margin-top: var(--space-md);
-      font-size: 0.85rem;
     }
+    @media (max-width: 680px) { .clues-grid { grid-template-columns: 1fr; } }
 
-    .feature-table th {
-      background: var(--col-surface);
-      color: var(--col-brown-dark);
+    .clue-card {
+      background: var(--col-card);
+      border: 1px solid var(--col-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-md);
+    }
+    .clue-title {
       font-weight: 600;
-      padding: 10px 14px;
-      text-align: left;
-      border-bottom: 2px solid var(--col-border);
+      color: var(--col-brown-dark);
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
-
-    .feature-table td {
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--col-border);
+    .clue-desc {
+      font-size: 0.82rem;
       color: var(--col-muted);
       line-height: 1.5;
     }
 
-    .feature-table tr:last-child td { border-bottom: none; }
-    .feature-table tr:hover td { background: var(--col-surface); }
+    /* ── Side-by-Side Comparison ── */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-xl);
+    }
+    @media (max-width: 820px) { .compare-grid { grid-template-columns: 1fr; } }
 
-    .feature-table td:first-child {
+    .code-snippet-box {
+      background: #1E1814;
+      color: #E8D5C0;
+      border-radius: var(--radius-md);
+      padding: var(--space-md);
       font-family: 'Courier New', monospace;
-      font-size: 0.8rem;
-      color: var(--col-brown);
-      white-space: nowrap;
+      font-size: 0.78rem;
+      line-height: 1.65;
+      overflow-x: auto;
+      margin: var(--space-md) 0;
+    }
+    .code-dim { color: #7C9E87; }
+    .code-str { color: #C4A84A; }
+    .code-kw  { color: #C49A8A; }
+
+    .clue-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
-    /* ── AI Fingerprints ── */
+    /* ── Forest Voting Visual ── */
+    .forest-diagram {
+      display: flex;
+      gap: var(--space-sm);
+      align-items: stretch;
+      flex-wrap: wrap;
+    }
+
+    .tree-box {
+      flex: 1;
+      min-width: 96px;
+      background: var(--col-surface);
+      border: 1px dashed var(--col-border);
+      border-radius: var(--radius-md);
+      padding: 12px 10px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--col-muted);
+    }
+
+    .tree-box .tree-icon { font-size: 1.4rem; margin-bottom: 4px; }
+
+    .vote-arrow {
+      display: flex;
+      align-items: center;
+      color: var(--col-brown-mid);
+      font-weight: 700;
+      font-size: 1.2rem;
+    }
+
+    .vote-box {
+      background: var(--col-brown);
+      color: var(--col-bg);
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      text-align: center;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    /* ── Author Cheatsheet Grid ── */
     .fingerprint-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: var(--space-md);
     }
 
@@ -100,67 +197,29 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      font-size: 1rem;
     }
 
     .fingerprint-card ul {
       list-style: none;
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       color: var(--col-muted);
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
     }
 
     .fingerprint-card li::before {
-      content: "· ";
+      content: "• ";
       color: var(--col-rose);
       font-weight: bold;
     }
 
-    .fp--human   { background: rgba(124,158,135,0.1);  border-color: rgba(124,158,135,0.25); }
-    .fp--chatgpt { background: rgba(116,169,156,0.1);  border-color: rgba(116,169,156,0.25); }
-    .fp--copilot { background: rgba(123,140,196,0.1);  border-color: rgba(123,140,196,0.25); }
-    .fp--claude  { background: rgba(196,154,138,0.12); border-color: rgba(196,154,138,0.3); }
-    .fp--gemini  { background: rgba(196,168,74,0.1);   border-color: rgba(196,168,74,0.25); }
-
-    /* ── Forest Diagram ── */
-    .forest-diagram {
-      display: flex;
-      gap: var(--space-md);
-      align-items: stretch;
-      flex-wrap: wrap;
-    }
-
-    .tree-box {
-      flex: 1;
-      min-width: 100px;
-      background: var(--col-surface);
-      border: 1px dashed var(--col-border);
-      border-radius: var(--radius-md);
-      padding: var(--space-md);
-      text-align: center;
-      font-size: 0.75rem;
-      color: var(--col-muted);
-    }
-
-    .tree-box .tree-icon { font-size: 1.5rem; margin-bottom: 4px; }
-
-    .vote-arrow {
-      display: flex;
-      align-items: center;
-      color: var(--col-border);
-      font-size: 1.2rem;
-    }
-
-    .vote-box {
-      background: var(--col-brown);
-      color: var(--col-bg);
-      border-radius: var(--radius-lg);
-      padding: var(--space-md) var(--space-lg);
-      text-align: center;
-      font-weight: 600;
-      font-size: 0.875rem;
-    }
+    .fp--human   { background: rgba(124,158,135,0.12); border-color: rgba(124,158,135,0.3); }
+    .fp--chatgpt { background: rgba(116,169,156,0.12); border-color: rgba(116,169,156,0.3); }
+    .fp--copilot { background: rgba(123,140,196,0.12); border-color: rgba(123,140,196,0.3); }
+    .fp--claude  { background: rgba(196,154,138,0.14); border-color: rgba(196,154,138,0.32); }
+    .fp--gemini  { background: rgba(196,168,74,0.12);  border-color: rgba(196,168,74,0.3); }
   </style>
 </head>
 <body>
@@ -187,15 +246,31 @@
   <!-- Page Header -->
   <div class="page-header">
     <div class="container">
-      <span class="section-label">ML Pipeline</span>
-      <h1>How It Works</h1>
-      <p>A step-by-step walkthrough of the entire detection pipeline — from raw code to a classified result.</p>
+      <span class="section-label">Simple Walkthrough</span>
+      <h1>How CodeSense Works</h1>
+      <p>
+        Just like a handwriting expert can recognize who wrote a letter, CodeSense spots
+        who wrote a piece of Python code by checking their everyday coding habits.
+      </p>
     </div>
   </div>
 
-  <!-- Pipeline Steps -->
-  <section>
+  <!-- 4 Simple Steps -->
+  <section style="padding-bottom: var(--space-xl);">
     <div class="container--narrow">
+
+      <!-- Big Idea Analogy -->
+      <div class="analogy-banner animate-fade-up">
+        <div class="analogy-icon">🔍</div>
+        <div>
+          <h3 style="margin-bottom: 4px; font-size: 1.2rem;">The Core Idea in 10 Seconds</h3>
+          <p style="font-size: 0.92rem; margin: 0;">
+            CodeSense <strong>never runs your code</strong> and doesn't care what problem it solves.
+            Instead, it checks <strong>22 writing habits</strong> (like comments, docstrings, variable names,
+            and error checks) and asks <strong>300 decision trees</strong> to vote on who wrote it.
+          </p>
+        </div>
+      </div>
 
       <!-- Step 1 -->
       <div class="step-section animate-fade-up">
@@ -204,15 +279,15 @@
           <div class="step-line"></div>
         </div>
         <div class="step-body">
-          <h3>Code Input</h3>
+          <h3>You Paste Code or Upload a Project ZIP</h3>
           <p>
-            The user pastes a Python code snippet into the text area. The snippet is sent
-            to the Flask backend via a simple HTTP POST request with the code as JSON.
-            No account required — just paste and go.
+            Paste a single code snippet, pick one of our 5 sample buttons, or upload an entire project as a <code>.zip</code> file.
+            All files are scanned right in memory on our local server — nothing is saved to disk.
           </p>
-          <div class="highlight-box">
-            <strong>API Call:</strong><br/>
-            <code style="font-size: 0.8rem; font-family: monospace;">POST http://localhost:5000/analyze<br/>Body: {"code": "def hello(): ..."}</code>
+          <div style="display:flex; gap: 8px; flex-wrap: wrap;">
+            <span class="tag-pill">Single snippet or full .zip</span>
+            <span class="tag-pill">Runs in under 50 ms</span>
+            <span class="tag-pill">Private &amp; never stored</span>
           </div>
         </div>
       </div>
@@ -224,34 +299,38 @@
           <div class="step-line"></div>
         </div>
         <div class="step-body">
-          <h3>Feature Extraction (The Core)</h3>
+          <h3>We Measure 22 Simple Coding Clues</h3>
           <p>
-            This is the most explainable part. A Python module (<code>feature_extractor.py</code>)
-            analyzes the code text using <strong>regular expressions</strong> and measures
-            22 hand-crafted metrics. No neural networks — just rules you can read and understand.
+            Our pure-Python analyzer scans the text and counts 22 measurable habits.
+            No black-box magic — here are the top 6 clues anyone can spot at a glance:
           </p>
 
-          <table class="feature-table">
-            <thead>
-              <tr>
-                <th>Feature</th>
-                <th>What it measures</th>
-                <th>Why it matters</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td>comment_ratio</td><td>Comment lines / total lines</td><td>AI tools over-comment; humans write fewer</td></tr>
-              <tr><td>has_docstring</td><td>Presence of triple-quoted strings</td><td>ChatGPT/Claude almost always add docstrings</td></tr>
-              <tr><td>has_type_hints</td><td>Type annotations like `: str`, `-> int`</td><td>AI (especially Claude) uses types consistently</td></tr>
-              <tr><td>avg_var_name_length</td><td>Average chars in variable names</td><td>AIs use long names; humans write short ones</td></tr>
-              <tr><td>magic_number_count</td><td>Unexplained numeric literals</td><td>Humans leave magic numbers; AI avoids them</td></tr>
-              <tr><td>try_except_ratio</td><td>Try/except blocks per line</td><td>AI code is more defensively written</td></tr>
-              <tr><td>blank_line_ratio</td><td>Empty lines / total lines</td><td>AI adds consistent spacing; humans don't</td></tr>
-              <tr><td>max_nesting_depth</td><td>Maximum indentation level</td><td>Humans nest more; AI flattens structure</td></tr>
-              <tr><td>comprehension_count</td><td>List/dict comprehensions used</td><td>AI uses elegant comprehensions; humans use loops</td></tr>
-              <tr><td>snake_case_ratio</td><td>Fraction of identifiers in snake_case</td><td>Style consistency differs by source</td></tr>
-            </tbody>
-          </table>
+          <div class="clues-grid">
+            <div class="clue-card">
+              <div class="clue-title">💬 Comments &amp; Notes</div>
+              <div class="clue-desc">Humans leave very few comments. ChatGPT &amp; Copilot often explain step by step.</div>
+            </div>
+            <div class="clue-card">
+              <div class="clue-title">📄 Docstrings ("""...""")</div>
+              <div class="clue-desc">AI assistants almost always write neat summary blocks; humans usually skip them.</div>
+            </div>
+            <div class="clue-card">
+              <div class="clue-title">🏷️ Variable Name Length</div>
+              <div class="clue-desc">Humans use short names like <code>x</code>, <code>res</code>, <code>tmp</code>. AI prefers <code>valid_items</code>.</div>
+            </div>
+            <div class="clue-card">
+              <div class="clue-title">🛡️ Type Hints &amp; Safety</div>
+              <div class="clue-desc">AI tools (especially Claude) add <code>: int</code>, <code>-&gt; dict</code>, and <code>try/except</code> checks.</div>
+            </div>
+            <div class="clue-card">
+              <div class="clue-title">🔢 Raw "Magic" Numbers</div>
+              <div class="clue-desc">Humans write quick numbers like <code>if val &gt; 50</code>. AI tends to explain or name them.</div>
+            </div>
+            <div class="clue-card">
+              <div class="clue-title">📐 Neat Spacing &amp; Print Logs</div>
+              <div class="clue-desc">Humans nest deeper and leave debug <code>print()</code> calls; AI keeps code flat and spaced.</div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -262,27 +341,19 @@
           <div class="step-line"></div>
         </div>
         <div class="step-body">
-          <h3>Random Forest Classification</h3>
+          <h3>300 Decision Trees Vote (Random Forest)</h3>
           <p>
-            The 22 features are passed as a vector to a <strong>Random Forest classifier</strong>
-            with 150 decision trees. Each tree independently votes on the most likely class.
-            The final answer is a majority vote, and the probability of each class is the
-            fraction of trees that voted for it.
+            Those 22 numbers go into a <strong>Random Forest</strong> made of 300 decision trees.
+            Think of it like asking 300 code reviewers the same yes/no checklist and taking the majority vote!
           </p>
 
-          <div class="forest-diagram" style="margin: var(--space-lg) 0;">
-            <div class="tree-box"><div class="tree-icon">🌲</div>Tree 1<br/><small>→ ChatGPT</small></div>
-            <div class="tree-box"><div class="tree-icon">🌲</div>Tree 2<br/><small>→ ChatGPT</small></div>
-            <div class="tree-box"><div class="tree-icon">🌲</div>Tree 3<br/><small>→ Claude</small></div>
-            <div class="tree-box" style="opacity:0.4;"><div class="tree-icon">🌲</div>Tree …<br/><small>→ …</small></div>
+          <div class="forest-diagram" style="margin: var(--space-md) 0 var(--space-lg);">
+            <div class="tree-box"><div class="tree-icon">🌲</div>Tree 1<br/><small>Has docstring + comments<br/><strong>→ ChatGPT</strong></small></div>
+            <div class="tree-box"><div class="tree-icon">🌲</div>Tree 2<br/><small>Long variable names<br/><strong>→ ChatGPT</strong></small></div>
+            <div class="tree-box"><div class="tree-icon">🌲</div>Tree 3<br/><small>Clean type hints<br/><strong>→ Claude</strong></small></div>
+            <div class="tree-box" style="opacity:0.65;"><div class="tree-icon">🌲</div>… 297 more<br/><small>Independent yes/no<br/>votes</small></div>
             <div class="vote-arrow">→</div>
-            <div class="vote-box">ChatGPT<br/><small>87% votes</small></div>
-          </div>
-
-          <div class="highlight-box">
-            <strong>Why Random Forest?</strong> It's simple to explain, doesn't overfit easily
-            with small datasets, and gives you feature importances — so you can say
-            <em>"comment_ratio was the most important feature."</em>
+            <div class="vote-box">Winner: ChatGPT<br/><small style="font-weight:400; opacity:0.9;">Majority vote wins</small></div>
           </div>
         </div>
       </div>
@@ -293,16 +364,15 @@
           <div class="step-circle">4</div>
         </div>
         <div class="step-body">
-          <h3>Result & Explanation</h3>
+          <h3>You Get the Answer + Plain Reasons</h3>
           <p>
-            The backend returns a JSON response containing the predicted class, confidence score,
-            all class probabilities, and the top 5 features that drove the prediction. The
-            frontend renders this as visual confidence bars and a plain-English explanation.
+            Instead of just saying "AI" or "Human", CodeSense shows who likely wrote the code,
+            how confident it is across all 5 sources, and the <strong>top 5 habits</strong> that drove the result.
           </p>
-          <div style="display:flex; gap: var(--space-md); flex-wrap: wrap; margin-top: var(--space-md);">
-            <div class="badge badge--brown">Label: ChatGPT</div>
-            <div class="badge badge--green">Confidence: 87%</div>
-            <div class="badge badge--blue">Top Feature: comment_ratio</div>
+          <div style="display:flex; gap: var(--space-sm); flex-wrap: wrap;">
+            <div class="badge badge--brown">Author: ChatGPT</div>
+            <div class="badge badge--green">Confidence: 98%</div>
+            <div class="badge badge--blue">Why: Comment Ratio &amp; Docstrings</div>
           </div>
         </div>
       </div>
@@ -310,97 +380,110 @@
     </div>
   </section>
 
-  <!-- AI Fingerprints -->
+  <!-- Live Visual Contrast: Spot the Difference Yourself -->
   <section style="background: var(--col-surface); padding: var(--space-2xl) 0;">
     <div class="container">
       <div style="text-align:center; margin-bottom: var(--space-xl);">
-        <span class="section-label">Stylistic Fingerprints</span>
-        <h2>What makes each source unique?</h2>
-        <p style="max-width: 540px; margin: var(--space-sm) auto 0;">The patterns our model learned to distinguish between sources.</p>
+        <span class="section-label">Spot The Difference</span>
+        <h2>Why it works — real example</h2>
+        <p style="max-width: 580px; margin: var(--space-sm) auto 0;">
+          Both snippets below do the exact same job, yet they look completely different.
+        </p>
       </div>
-      <div class="fingerprint-grid">
-        <div class="fingerprint-card fp--human">
-          <h4><span class="class-dot dot--human"></span> Human</h4>
-          <ul>
-            <li>Short variable names (x, tmp, res)</li>
-            <li>Magic numbers (&gt;2 per function)</li>
-            <li>Rarely uses docstrings</li>
-            <li>Deeply nested code</li>
-            <li>Low comment ratio</li>
-          </ul>
+
+      <div class="compare-grid">
+        <div class="card">
+          <h4 style="display:flex; align-items:center; gap:8px;">
+            <span class="class-dot dot--human"></span> Typical Human Snippet
+          </h4>
+          <div class="code-snippet-box"><span class="code-kw">def</span> calc(d):
+    r = []
+    <span class="code-kw">for</span> i <span class="code-kw">in</span> d:
+        <span class="code-kw">if</span> i &gt; 50: r.append(i * 2)
+    print(<span class="code-str">"found:"</span>, len(r))
+    <span class="code-kw">return</span> r</div>
+          <div class="clue-pills">
+            <span class="badge badge--green">Short vars: d, r, i</span>
+            <span class="badge badge--brown">No docstrings</span>
+            <span class="badge badge--blue">Debug print()</span>
+          </div>
         </div>
-        <div class="fingerprint-card fp--chatgpt">
-          <h4><span class="class-dot dot--chatgpt"></span> ChatGPT</h4>
-          <ul>
-            <li>Verbose docstrings with Args/Returns</li>
-            <li>Inline comments explaining every step</li>
-            <li>type hints consistently used</li>
-            <li>Descriptive variable names</li>
-            <li>High blank line ratio</li>
-          </ul>
-        </div>
-        <div class="fingerprint-card fp--copilot">
-          <h4><span class="class-dot dot--copilot"></span> GitHub Copilot</h4>
-          <ul>
-            <li>Short single-line comments</li>
-            <li>Concise, practical functions</li>
-            <li>Moderate docstring usage</li>
-            <li>Context-aware naming</li>
-            <li>Minimal blank lines</li>
-          </ul>
-        </div>
-        <div class="fingerprint-card fp--claude">
-          <h4><span class="class-dot dot--claude"></span> Claude</h4>
-          <ul>
-            <li>Heavily typed (Optional, List, Dict)</li>
-            <li>Dataclasses and return types</li>
-            <li>Keyword-only arguments (**)</li>
-            <li>Defensive try/except blocks</li>
-            <li>Very high docstring density</li>
-          </ul>
-        </div>
-        <div class="fingerprint-card fp--gemini">
-          <h4><span class="class-dot dot--gemini"></span> Gemini</h4>
-          <ul>
-            <li>Balanced comment style</li>
-            <li>Dictionary return values</li>
-            <li>Moderate type hints</li>
-            <li>Clean flat structure</li>
-            <li>Example usage at bottom</li>
-          </ul>
+
+        <div class="card">
+          <h4 style="display:flex; align-items:center; gap:8px;">
+            <span class="class-dot dot--chatgpt"></span> Typical AI Snippet
+          </h4>
+          <div class="code-snippet-box"><span class="code-kw">def</span> double_above(items: list[int]) -&gt; list[int]:
+    <span class="code-str">"""Double values exceeding the threshold."""</span>
+    <span class="code-dim"># Filter and transform matching values</span>
+    <span class="code-kw">return</span> [x * 2 <span class="code-kw">for</span> x <span class="code-kw">in</span> items <span class="code-kw">if</span> x &gt; 50]</div>
+          <div class="clue-pills">
+            <span class="badge badge--green">Full type hints</span>
+            <span class="badge badge--brown">Docstring + comment</span>
+            <span class="badge badge--blue">List comprehension</span>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Tech Stack -->
+  <!-- 5 Author Cheat Sheet -->
   <section>
     <div class="container">
       <div style="text-align:center; margin-bottom: var(--space-xl);">
-        <span class="section-label">Tech Stack</span>
-        <h2>Simple, explainable technologies</h2>
+        <span class="section-label">Quick Cheat Sheet</span>
+        <h2>How each source writes differently</h2>
+        <p style="max-width: 560px; margin: var(--space-sm) auto 0;">
+          Trained on 5,000 samples (1,000 per author) to learn each tool's signature style.
+        </p>
       </div>
-      <div class="grid-4">
-        <div class="card" style="text-align:center;">
-          <div style="font-size: 2rem; margin-bottom: var(--space-sm);">🐍</div>
-          <h4>Python + Flask</h4>
-          <p style="font-size: 0.8rem; margin-top: 6px;">Backend server that exposes a REST API endpoint.</p>
+      <div class="fingerprint-grid">
+        <div class="fingerprint-card fp--human">
+          <h4><span class="class-dot dot--human"></span> Human</h4>
+          <ul>
+            <li>Short variable names (<code>x</code>, <code>res</code>)</li>
+            <li>Very few comments or docstrings</li>
+            <li>Leaves debug <code>print()</code> &amp; raw numbers</li>
+          </ul>
         </div>
-        <div class="card" style="text-align:center;">
-          <div style="font-size: 2rem; margin-bottom: var(--space-sm);">🌲</div>
-          <h4>scikit-learn</h4>
-          <p style="font-size: 0.8rem; margin-top: 6px;">Random Forest classifier. Industry-standard ML library.</p>
+        <div class="fingerprint-card fp--chatgpt">
+          <h4><span class="class-dot dot--chatgpt"></span> ChatGPT</h4>
+          <ul>
+            <li>Long docstrings explaining inputs</li>
+            <li>Step-by-step comments throughout</li>
+            <li>Descriptive variable names &amp; spacing</li>
+          </ul>
         </div>
-        <div class="card" style="text-align:center;">
-          <div style="font-size: 2rem; margin-bottom: var(--space-sm);">🔬</div>
-          <h4>feature_extractor</h4>
-          <p style="font-size: 0.8rem; margin-top: 6px;">Pure Python regex module — no ML, 100% transparent.</p>
+        <div class="fingerprint-card fp--copilot">
+          <h4><span class="class-dot dot--copilot"></span> GitHub Copilot</h4>
+          <ul>
+            <li>Quick one-line comments above code</li>
+            <li>Heavy type hints, fewer docstrings</li>
+            <li>Compact helper functions</li>
+          </ul>
         </div>
-        <div class="card" style="text-align:center;">
-          <div style="font-size: 2rem; margin-bottom: var(--space-sm);">🌐</div>
-          <h4>HTML + JS</h4>
-          <p style="font-size: 0.8rem; margin-top: 6px;">Plain frontend with no frameworks. Easy to explain.</p>
+        <div class="fingerprint-card fp--claude">
+          <h4><span class="class-dot dot--claude"></span> Claude</h4>
+          <ul>
+            <li>Strict type annotations &amp; returns</li>
+            <li>Defensive <code>try/except</code> &amp; <code>assert</code></li>
+            <li>Very clean docstrings, few inline notes</li>
+          </ul>
         </div>
+        <div class="fingerprint-card fp--gemini">
+          <h4><span class="class-dot dot--gemini"></span> Gemini</h4>
+          <ul>
+            <li>Structured dictionary return values</li>
+            <li>Clear section headers (<code># ===</code>)</li>
+            <li>Often includes example usage at bottom</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Ready for Demo CTA -->
+      <div style="text-align:center; margin-top: var(--space-2xl);">
+        <a href="detector.html" class="btn btn--primary btn--large" id="hiw-try-btn">Try the Live Detector →</a>
+        <a href="model-stats.html" class="btn btn--secondary btn--large" id="hiw-stats-btn" style="margin-left: var(--space-sm);">View 98.8% Model Stats</a>
       </div>
     </div>
   </section>
