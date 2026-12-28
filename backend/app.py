@@ -175,6 +175,12 @@ def serve_index():
     return send_from_directory(FRONTEND_DIR, "index.html")
 
 
+@app.route("/favicon.ico", methods=["GET"])
+def serve_favicon():
+    """Serve the SVG favicon cleanly for browsers requesting /favicon.ico."""
+    return send_from_directory(FRONTEND_DIR, "favicon.svg", mimetype="image/svg+xml")
+
+
 # ── /analyze endpoint ─────────────────────────────────────────────────────────
 
 @app.route("/analyze", methods=["POST"])
