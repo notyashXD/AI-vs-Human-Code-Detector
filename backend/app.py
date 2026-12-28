@@ -8,27 +8,29 @@ Serves the frontend static site on / and exposes:
   - GET  /stats        : Model evaluation metadata & feature importances
   - GET  /health       : Operational health check
 
-Start:  python app.py  (or from project root: python backend/app.py)
+Uses the lightweight zero-dependency PortableCalibratedModel (model_portable.json.gz)
+when present so serverless platforms (e.g. Vercel) run cleanly in <10 MB RAM/bundle,
+with automatic fallback to sklearn model.pkl when running locally.
 """
 
 import io
 import os
 import posixpath
 import zipfile
-import joblib
-import numpy as np
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
 try:
     from .feature_extractor import extract_features, features_to_vector
+    from .portable_predictor import PortableCalibratedModel
 except ImportError:
     from feature_extractor import extract_features, features_to_vector
+    from portable_predictor import PortableCalibratedModel
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FRONTEND_DIR = os.path.abspath(os.path.join(BASE_DIR, "..", "frontend"))
 
-MAX_ZIP_UPLOAD_BYTES   = 25 * 1024 * 1024  # 25 MB max upload
+MAX_ZIP_UPLOAD_BYTES   = 25 * 1024 * 1024  # 25 MB local cap (Vercel platform caps HTTP body at 4.5 MB)
 MAX_UNCOMPRESSED_BYTES = 60 * 1024 * 1024  # 60 MB decompression budget
 MAX_SINGLE_FILE_BYTES  = 512 * 1024        # 512 KB cap per source file
 MAX_PROJECT_FILES      = 250               # Cap scanned code files per archive
@@ -49,30 +51,39 @@ app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
 app.config["MAX_CONTENT_LENGTH"] = MAX_ZIP_UPLOAD_BYTES
 CORS(app)  # Allow standalone static frontend servers to call this API
 
-# ── Load the pre-trained model on startup ────────────────────────────────────
-MODEL_PATH = os.path.join(BASE_DIR, "model.pkl")
+# ── Load portable model first (fallback to sklearn model.pkl) ────────────────
+PORTABLE_MODEL_PATH = os.path.join(BASE_DIR, "model_portable.json.gz")
+PKL_MODEL_PATH = os.path.join(BASE_DIR, "model.pkl")
 
-if not os.path.exists(MODEL_PATH):
+if os.path.exists(PORTABLE_MODEL_PATH):
+    model             = PortableCalibratedModel.from_gzip(PORTABLE_MODEL_PATH)
+    classes           = list(model.classes_)
+    feat_names        = list(model.feature_names)
+    feat_imp          = list(model.feature_importances)
+    acc               = float(model.accuracy)
+    cv_acc            = float(model.cv_accuracy)
+    samples_per_class = int(model.samples_per_class)
+    n_estimators      = int(model.n_estimators)
+elif os.path.exists(PKL_MODEL_PATH):
+    import joblib
+    payload           = joblib.load(PKL_MODEL_PATH)
+    model             = payload["model"]
+    classes           = [str(c) for c in model.classes_]
+    feat_names        = payload["feature_names"]
+    feat_imp          = payload["feature_importances"]
+    acc               = float(payload["accuracy"])
+    cv_acc            = float(payload.get("cv_accuracy", 0.984))
+    samples_per_class = int(payload.get("samples_per_class", 1000))
+    try:
+        n_estimators = int(model.calibrated_classifiers_[0].estimator.n_estimators)
+    except (AttributeError, IndexError):
+        n_estimators = int(getattr(model, "n_estimators", 300))
+else:
     raise FileNotFoundError(
-        "model.pkl not found. Please run: python train_model_final.py"
+        "No trained model found (expected model_portable.json.gz or model.pkl)."
     )
 
-payload    = joblib.load(MODEL_PATH)
-model      = payload["model"]
-classes    = [str(c) for c in model.classes_]  # Exact sorted model class order
-feat_names = payload["feature_names"]
-feat_imp   = payload["feature_importances"]
-acc        = float(payload["accuracy"])
-cv_acc     = float(payload.get("cv_accuracy", 0.984))
-samples_per_class = int(payload.get("samples_per_class", 1000))
-
 HUMAN_CLASS_IDX = classes.index("Human") if "Human" in classes else None
-
-# Extract ensemble tree count safely from CalibratedClassifierCV or direct RF
-try:
-    n_estimators = int(model.calibrated_classifiers_[0].estimator.n_estimators)
-except (AttributeError, IndexError):
-    n_estimators = int(getattr(model, "n_estimators", 300))
 
 # Per-class test evaluation metrics verified against train_model_final.py split (n=200/class)
 CLASS_METRICS = {
@@ -91,12 +102,12 @@ print(f"✓ Model loaded | Classes: {classes} | Accuracy: {acc*100:.1f}% | Trees
 def _predict_snippet(code: str) -> dict:
     """Extract 22 stylometric features and compute class probabilities for one snippet."""
     features = extract_features(code)
-    vector = np.array([features_to_vector(features)])
-    probabilities = model.predict_proba(vector)[0]
-    label_index = int(np.argmax(probabilities))
+    vector = features_to_vector(features)
+    probabilities = [float(p) for p in model.predict_proba([vector])[0]]
+    label_index = max(range(len(probabilities)), key=lambda i: probabilities[i])
 
     all_scores = [
-        {"label": cls, "probability": round(float(prob), 4)}
+        {"label": cls, "probability": round(prob, 4)}
         for cls, prob in zip(classes, probabilities)
     ]
     all_scores.sort(key=lambda x: x["probability"], reverse=True)
@@ -105,7 +116,7 @@ def _predict_snippet(code: str) -> dict:
         "features": features,
         "probabilities": probabilities,
         "label": classes[label_index],
-        "confidence": float(probabilities[label_index]),
+        "confidence": probabilities[label_index],
         "all_scores": all_scores,
         "top_reasons": _build_top_reasons(features),
     }
@@ -153,7 +164,7 @@ def _classify_source_member(raw_path: str) -> tuple:
 
 @app.errorhandler(413)
 def handle_file_too_large(_err):
-    return jsonify({"error": "ZIP file exceeds the 25 MB upload limit."}), 413
+    return jsonify({"error": "ZIP archive exceeds maximum allowed upload size."}), 413
 
 
 # ── Frontend entry route ─────────────────────────────────────────────────────
@@ -231,7 +242,7 @@ def analyze_zip():
     total_uncompressed = 0
     total_lines = 0
     total_weight = 0.0
-    weighted_probs = np.zeros(len(classes), dtype=float)
+    weighted_probs = [0.0] * len(classes)
     weighted_feats = {k: 0.0 for k in feat_names}
     language_counts = {}
 
@@ -240,7 +251,6 @@ def analyze_zip():
             if info.is_dir():
                 continue
 
-            # Guard against zip bombs before decompressing
             if info.file_size > MAX_SINGLE_FILE_BYTES:
                 skipped_files += 1
                 continue
@@ -263,7 +273,6 @@ def analyze_zip():
                 skipped_files += 1
                 continue
 
-            # Ignore accidental binary files sharing a source extension
             if b"\x00" in content_bytes[:1024]:
                 skipped_files += 1
                 continue
@@ -276,10 +285,10 @@ def analyze_zip():
 
             pred = _predict_snippet(code)
             line_count = len(code.splitlines())
-            # Weight by meaningful code length while preventing huge single files from dominating
             weight = float(max(5, min(len(non_empty_lines), 300)))
 
-            weighted_probs += pred["probabilities"] * weight
+            for i in range(len(classes)):
+                weighted_probs[i] += pred["probabilities"][i] * weight
             total_weight += weight
             total_lines += line_count
             language_counts[ext] = language_counts.get(ext, 0) + 1
@@ -307,8 +316,7 @@ def analyze_zip():
             "error": "No eligible source code files (minimum 3 non-empty lines) found inside the ZIP archive."
         }), 400
 
-    # Aggregate weighted probabilities & stylometric features across the whole project
-    avg_probs = weighted_probs / total_weight
+    avg_probs = [p / total_weight for p in weighted_probs]
     avg_features = {k: round(weighted_feats[k] / total_weight, 3) for k in feat_names}
 
     human_ratio = float(avg_probs[HUMAN_CLASS_IDX]) if HUMAN_CLASS_IDX is not None else 0.0
@@ -329,7 +337,7 @@ def analyze_zip():
     ]
     all_scores.sort(key=lambda x: x["probability"], reverse=True)
 
-    dominant_idx = int(np.argmax(avg_probs))
+    dominant_idx = max(range(len(avg_probs)), key=lambda i: avg_probs[i])
     dominant_source = classes[dominant_idx]
 
     ai_scores_only = [s for s in all_scores if s["label"] != "Human"]
@@ -338,25 +346,24 @@ def analyze_zip():
     ai_files_count = sum(1 for f in analyzed_files if f["category"] == "AI")
     human_files_count = len(analyzed_files) - ai_files_count
 
-    # Sort file results by highest AI probability then lines descending
     analyzed_files.sort(key=lambda f: (f["ai_probability"], f["lines"]), reverse=True)
 
     return jsonify({
-        "archive_name":      filename,
-        "project_verdict":   project_verdict,
-        "dominant_source":   dominant_source,
-        "primary_ai_tool":   primary_ai_tool,
-        "human_percentage":  round(human_ratio * 100, 1),
-        "ai_percentage":     round(ai_ratio * 100, 1),
-        "all_scores":        all_scores,
-        "files_analyzed":    len(analyzed_files),
-        "files_skipped":     skipped_files,
-        "total_lines":       total_lines,
-        "ai_files_count":    ai_files_count,
-        "human_files_count": human_files_count,
+        "archive_name":       filename,
+        "project_verdict":    project_verdict,
+        "dominant_source":    dominant_source,
+        "primary_ai_tool":    primary_ai_tool,
+        "human_percentage":   round(human_ratio * 100, 1),
+        "ai_percentage":      round(ai_ratio * 100, 1),
+        "all_scores":         all_scores,
+        "files_analyzed":     len(analyzed_files),
+        "files_skipped":      skipped_files,
+        "total_lines":        total_lines,
+        "ai_files_count":     ai_files_count,
+        "human_files_count":  human_files_count,
         "language_breakdown": dict(sorted(language_counts.items(), key=lambda x: x[1], reverse=True)),
-        "top_reasons":       _build_top_reasons(avg_features),
-        "files":             analyzed_files[:150],
+        "top_reasons":        _build_top_reasons(avg_features),
+        "files":              analyzed_files[:150],
     })
 
 

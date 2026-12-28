@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 30,
+      "includeFiles": "{backend/app.py,backend/__init__.py,backend/feature_extractor.py,backend/portable_predictor.py,backend/model_portable.json.gz,frontend/*.html,frontend/*.js,frontend/*.css,frontend/*.svg}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ]
+}

@@ -50,14 +50,20 @@ CodeSense extracts **22 structural, lexical, and syntactic stylometric features*
 ## Project Structure
 
 ```
-├── assets/                  # Architecture and UI preview graphics
-├── backend/                 # Python Flask backend & ML model
-│   ├── app.py               # Serves frontend on / + /analyze, /analyze-zip, /stats, /health
-│   ├── feature_extractor.py # 22-dimensional regex & indentation feature extractor
-│   ├── train_model.py       # Initial baseline training script
-│   ├── train_model_final.py # Calibrated 300-tree Random Forest training pipeline
-│   ├── requirements.txt     # Python runtime dependencies
-│   └── model.pkl            # Pre-trained calibrated model artifact
+├── api/                      # Vercel WSGI entrypoint (index.py)
+├── assets/                   # Architecture and UI preview graphics
+├── backend/                  # Python Flask backend & ML model
+│   ├── app.py                # Serves frontend on / + /analyze, /analyze-zip, /stats, /health
+│   ├── feature_extractor.py  # 22-dimensional regex & indentation feature extractor
+│   ├── portable_predictor.py # Zero-dependency inference runtime (<10 MB serverless bundle)
+│   ├── model_portable.json.gz# Compressed calibrated model artifact (2.6 MB)
+│   ├── train_model.py        # Initial baseline training script
+│   ├── train_model_final.py  # Calibrated 300-tree Random Forest training pipeline
+│   ├── requirements.txt      # Training/local dependencies
+│   └── model.pkl             # Pre-trained calibrated sklearn model artifact
+├── vercel.json               # Vercel serverless routing & bundle config
+├── .vercelignore             # Excludes venv/assets/docs from Vercel bundles
+├── requirements.txt          # Minimal runtime dependencies for Vercel (Flask + CORS)
 ├── frontend/                # 5-page warm editorial client web app
 │   ├── index.html           # Landing overview & 3-step summary
 │   ├── detector.html        # Live Snippet + Whole Project ZIP Analyzer

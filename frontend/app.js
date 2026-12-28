@@ -3,9 +3,13 @@
  * Handles: analyze API call, result rendering, sample loading
  */
 
-const API_BASE = (window.location.port === '5001' && window.location.protocol.startsWith('http'))
-  ? ''
-  : (window.location.hostname === '127.0.0.1' ? 'http://127.0.0.1:5001' : 'http://localhost:5001');
+const isLocalSeparatePort =
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+  window.location.port &&
+  window.location.port !== '5001';
+const API_BASE = window.location.protocol === 'file:'
+  ? 'http://localhost:5001'
+  : (isLocalSeparatePort ? `${window.location.protocol}//${window.location.hostname}:5001` : '');
 
 function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
   const controller = new AbortController();
@@ -583,6 +587,9 @@ async function analyzeProjectZip() {
     }, 30000);
 
     if (!res.ok) {
+      if (res.status === 413) {
+        throw new Error('Archive exceeds serverless upload limit (~4.5 MB on cloud / 25 MB local). Please remove node_modules, venv, or media files.');
+      }
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Failed to analyze ZIP archive');
     }
